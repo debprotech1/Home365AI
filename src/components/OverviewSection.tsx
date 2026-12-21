@@ -1,0 +1,259 @@
+import {
+  ArrowRight,
+  Calendar,
+  Car,
+  CheckCircle2,
+  MessageCircle,
+  MessagesSquare,
+  PiggyBank,
+  Sparkles,
+  Wrench,
+} from 'lucide-react';
+import { formatGBP, formatShortDate } from '../lib/api';
+import type { PortalData, PortalTab } from '../types/portal';
+
+interface OverviewSectionProps {
+  data: PortalData;
+  onNavigate: (tab: PortalTab) => void;
+}
+
+export function OverviewSection({ data, onNavigate }: OverviewSectionProps) {
+  const monthlyBills = data.bills.reduce((sum, b) => sum + b.monthlyAmount, 0);
+  const dueOrOverdue = data.bills.filter((b) => b.status !== 'paid');
+  const potentialSavings = data.savingsTips
+    .filter((t) => !t.applied)
+    .reduce((sum, t) => sum + t.estimatedYearlySaving, 0);
+  const unlockedSavings = data.savingsTips
+    .filter((t) => t.applied)
+    .reduce((sum, t) => sum + t.estimatedYearlySaving, 0);
+  const openTasks = data.tasks.filter((t) => !t.completed);
+  const upcomingEvents = data.events.slice(0, 3);
+  const featuredListings = data.listings.slice(0, 2);
+
+  return (
+    <>
+      <section className="hero-editorial">
+        <div className="hero-editorial-copy">
+          <div>
+            <span className="badge badge-brand">
+              {data.profile.householdName} • {data.profile.postcode}
+            </span>
+          </div>
+          <h1 className="page-title">Everything for home, family, and neighbourhood in one calm place.</h1>
+          <p className="page-subtitle">
+            Track monthly bills and tariff savings, buy or sell cars and homes directly, book vetted local
+            tradespeople, coordinate on WhatsApp, and keep children’s schedules and community events organised.
+          </p>
+          <div className="header-actions" style={{ marginTop: 6 }}>
+            <button id="overview-go-bills" className="btn btn-primary" onClick={() => onNavigate('bills')}>
+              <PiggyBank size={16} />
+              Review {formatGBP(potentialSavings)} Savings
+            </button>
+            <button id="overview-go-whatsapp" className="btn btn-whatsapp-soft" onClick={() => onNavigate('whatsapp')}>
+              <MessageCircle size={16} />
+              Open WhatsApp Hub
+            </button>
+            <button id="overview-go-marketplace" className="btn btn-secondary" onClick={() => onNavigate('marketplace')}>
+              <Car size={16} />
+              Cars &amp; Homes
+            </button>
+          </div>
+        </div>
+        <div className="hero-editorial-media">
+          <img
+            src="/images/community-fair.jpg"
+            alt="Richmond neighbourhood families gathering at a sunny local garden event"
+          />
+        </div>
+      </section>
+
+      <section className="kpi-grid" aria-label="Household summary">
+        <div className="kpi-card">
+          <div className="kpi-label">
+            <span>Monthly Bills</span>
+            <PiggyBank size={16} color="var(--brand)" />
+          </div>
+          <div className="kpi-value mono">{formatGBP(monthlyBills, true)}</div>
+          <div className="kpi-sub">
+            {dueOrOverdue.length} {dueOrOverdue.length === 1 ? 'bill' : 'bills'} awaiting payment
+          </div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-label">
+            <span>Savings Opportunity</span>
+            <Sparkles size={16} color="var(--accent-warm)" />
+          </div>
+          <div className="kpi-value mono">{formatGBP(potentialSavings)}/yr</div>
+          <div className="kpi-sub">
+            {unlockedSavings > 0 ? `${formatGBP(unlockedSavings)}/yr already locked in` : '3 quick tariff switches ready'}
+          </div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-label">
+            <span>Home &amp; Child Tasks</span>
+            <CheckCircle2 size={16} color="var(--brand)" />
+          </div>
+          <div className="kpi-value mono">{openTasks.length} open</div>
+          <div className="kpi-sub">
+            {data.children.length} child profiles • {data.events.length} upcoming events
+          </div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-label">
+            <span>WhatsApp &amp; Community</span>
+            <MessageCircle size={16} color="var(--whatsapp)" />
+          </div>
+          <div className="kpi-value mono">{data.whatsappMessages.length} sent</div>
+          <div className="kpi-sub">
+            {data.discussions.length} active neighbourhood threads
+          </div>
+        </div>
+      </section>
+
+      <div className="two-col">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+          <section className="surface surface-pad">
+            <div className="surface-header">
+              <div>
+                <h2 className="section-heading">Featured Cars &amp; Homes Nearby</h2>
+                <p className="section-meta">Direct household listings with instant WhatsApp inquiries</p>
+              </div>
+              <button className="btn btn-ghost btn-sm" onClick={() => onNavigate('marketplace')}>
+                View all <ArrowRight size={14} />
+              </button>
+            </div>
+            <div className="cards-grid-2">
+              {featuredListings.map((item) => (
+                <article key={item.id} className="media-card">
+                  <div className="media-frame">
+                    <img src={item.image} alt={item.title} />
+                    <div className="media-overlay-top">
+                      <span className="badge badge-brand">
+                        {item.type === 'car' ? 'Car for Sale' : 'House for Sale'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="media-body">
+                    <div className="price-tag mono">{formatGBP(item.price)}</div>
+                    <h3 style={{ fontSize: '0.96rem', fontWeight: 600 }}>{item.title}</h3>
+                    <p style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>{item.location}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section className="surface surface-pad">
+            <div className="surface-header">
+              <div>
+                <h2 className="section-heading">Trending on the Discussion Board</h2>
+                <p className="section-meta">Real advice from local homeowners and parents</p>
+              </div>
+              <button className="btn btn-ghost btn-sm" onClick={() => onNavigate('discussions')}>
+                Open board <ArrowRight size={14} />
+              </button>
+            </div>
+            <div className="ledger-list">
+              {data.discussions.slice(0, 3).map((post) => (
+                <div key={post.id} className="ledger-row">
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                      <span className="badge badge-neutral">{post.category}</span>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--ink-tertiary)' }}>
+                        by {post.author} • {post.postcode}
+                      </span>
+                    </div>
+                    <div style={{ fontWeight: 600, fontSize: '0.94rem' }}>{post.title}</div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+                    <span className="badge badge-brand mono">
+                      {post.replies.length} {post.replies.length === 1 ? 'reply' : 'replies'}
+                    </span>
+                    <button className="btn btn-secondary btn-sm" onClick={() => onNavigate('discussions')}>
+                      <MessagesSquare size={14} /> Join
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+          <section className="surface surface-pad">
+            <div className="surface-header">
+              <div>
+                <h2 className="section-heading">Upcoming Family &amp; Local Events</h2>
+                <p className="section-meta">School briefings, appointments, and street socials</p>
+              </div>
+              <button className="btn btn-ghost btn-sm" onClick={() => onNavigate('family')}>
+                Calendar <ArrowRight size={14} />
+              </button>
+            </div>
+            <div className="ledger-list">
+              {upcomingEvents.map((evt) => (
+                <div key={evt.id} className="ledger-row" style={{ alignItems: 'flex-start' }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                      <span className={`badge ${evt.scope === 'Community' ? 'badge-warm' : 'badge-brand'}`}>
+                        {evt.scope}
+                      </span>
+                      <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--ink-tertiary)' }}>
+                        {formatShortDate(evt.date)}
+                      </span>
+                    </div>
+                    <div style={{ fontWeight: 600, fontSize: '0.92rem' }}>{evt.title}</div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)', marginTop: 2 }}>
+                      {evt.time} • {evt.location}
+                    </div>
+                  </div>
+                  <span className="badge badge-neutral">{evt.rsvpStatus === 'going' ? 'Going' : `${evt.attendees} going`}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="surface surface-pad">
+            <div className="surface-header">
+              <div>
+                <h2 className="section-heading">Active Service Bookings</h2>
+                <p className="section-meta">Vetted tradespeople scheduled at {data.profile.postcode}</p>
+              </div>
+              <button className="btn btn-ghost btn-sm" onClick={() => onNavigate('services')}>
+                Services <ArrowRight size={14} />
+              </button>
+            </div>
+            {data.bookings.length === 0 ? (
+              <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
+                No upcoming service visits booked yet.
+              </p>
+            ) : (
+              <div className="ledger-list">
+                {data.bookings.slice(0, 2).map((booking) => (
+                  <div key={booking.id} className="ledger-row">
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: '0.92rem' }}>{booking.businessName}</div>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)', marginTop: 2 }}>
+                        <Calendar size={12} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} />
+                        {formatShortDate(booking.preferredDate)} • {booking.timeSlot}
+                      </div>
+                    </div>
+                    <span className="badge badge-brand">{booking.status}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div style={{ marginTop: 14 }}>
+              <button className="btn btn-secondary btn-sm" style={{ width: '100%' }} onClick={() => onNavigate('services')}>
+                <Wrench size={14} /> Book a Vetted Local Pro
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}

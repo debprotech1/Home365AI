@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+.env.*
+data/home365.json
+*.log
+.DS_Store
