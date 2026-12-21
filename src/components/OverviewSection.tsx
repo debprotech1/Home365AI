@@ -20,12 +20,24 @@ interface OverviewSectionProps {
 export function OverviewSection({ data, onNavigate }: OverviewSectionProps) {
   const monthlyBills = data.bills.reduce((sum, b) => sum + b.monthlyAmount, 0);
   const dueOrOverdue = data.bills.filter((b) => b.status !== 'paid');
-  const potentialSavings = data.savingsTips
-    .filter((t) => !t.applied)
-    .reduce((sum, t) => sum + t.estimatedYearlySaving, 0);
-  const unlockedSavings = data.savingsTips
-    .filter((t) => t.applied)
-    .reduce((sum, t) => sum + t.estimatedYearlySaving, 0);
+  const residency = data.profile.residencyType || 'homeowner';
+  const matchingAreas = (data.savingAreas || []).filter(
+    (a) => a.audience === residency || a.audience === 'both'
+  );
+  const areaRemaining = matchingAreas.reduce(
+    (sum, a) => sum + a.checklist.filter((c) => !c.completed).reduce((s, c) => s + c.saving, 0),
+    0
+  );
+  const areaUnlocked = matchingAreas.reduce(
+    (sum, a) => sum + a.checklist.filter((c) => c.completed).reduce((s, c) => s + c.saving, 0),
+    0
+  );
+  const potentialSavings =
+    areaRemaining +
+    data.savingsTips.filter((t) => !t.applied).reduce((sum, t) => sum + t.estimatedYearlySaving, 0);
+  const unlockedSavings =
+    areaUnlocked +
+    data.savingsTips.filter((t) => t.applied).reduce((sum, t) => sum + t.estimatedYearlySaving, 0);
   const openTasks = data.tasks.filter((t) => !t.completed);
   const upcomingEvents = data.events.slice(0, 3);
   const featuredListings = data.listings.slice(0, 2);
@@ -34,14 +46,17 @@ export function OverviewSection({ data, onNavigate }: OverviewSectionProps) {
     <>
       <section className="hero-editorial">
         <div className="hero-editorial-copy">
-          <div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <span className="badge badge-brand">
               {data.profile.householdName} • {data.profile.postcode}
+            </span>
+            <span className={`badge ${residency === 'tenant' ? 'badge-tenant' : 'badge-warm'}`}>
+              {residency === 'tenant' ? 'Tenant / Renter Mode' : 'Homeowner Mode'}
             </span>
           </div>
           <h1 className="page-title">Everything for home, family, and neighbourhood in one calm place.</h1>
           <p className="page-subtitle">
-            Track monthly bills and tariff savings, buy or sell cars and homes directly, book vetted local
+            Track monthly bills and tailored homeowner or tenant savings, buy or sell cars and homes directly, book vetted local
             tradespeople, coordinate on WhatsApp, and keep children’s schedules and community events organised.
           </p>
           <div className="header-actions" style={{ marginTop: 6 }}>
@@ -81,12 +96,12 @@ export function OverviewSection({ data, onNavigate }: OverviewSectionProps) {
 
         <div className="kpi-card">
           <div className="kpi-label">
-            <span>Savings Opportunity</span>
+            <span>{residency === 'tenant' ? 'Tenant Savings' : 'Homeowner Savings'}</span>
             <Sparkles size={16} color="var(--accent-warm)" />
           </div>
           <div className="kpi-value mono">{formatGBP(potentialSavings)}/yr</div>
           <div className="kpi-sub">
-            {unlockedSavings > 0 ? `${formatGBP(unlockedSavings)}/yr already locked in` : '3 quick tariff switches ready'}
+            {formatGBP(unlockedSavings)}/yr unlocked across {matchingAreas.length} areas
           </div>
         </div>
 

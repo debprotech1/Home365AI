@@ -1,10 +1,29 @@
 export interface HouseholdProfile {
   householdName: string;
   memberName: string;
+  residencyType: 'homeowner' | 'tenant';
   postcode: string;
   town: string;
   whatsappNumber: string;
   currency: string;
+}
+
+export interface SavingChecklistItem {
+  id: string;
+  label: string;
+  saving: number;
+  completed: boolean;
+}
+
+export interface SavingArea {
+  id: string;
+  title: string;
+  audience: 'homeowner' | 'tenant' | 'both';
+  category: string;
+  difficulty: string;
+  ukSchemeNote: string;
+  summary: string;
+  checklist: SavingChecklistItem[];
 }
 
 export interface Bill {
@@ -193,6 +212,7 @@ export interface PortalData {
   bills: Bill[];
   savingsGoals: SavingsGoal[];
   savingsTips: SavingsTip[];
+  savingAreas: SavingArea[];
   listings: MarketplaceListing[];
   services: ServiceProvider[];
   bookings: ServiceBooking[];

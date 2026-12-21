@@ -1,8 +1,320 @@
+export function createDefaultSavingAreas() {
+  return [
+    {
+      id: 'area-ho-mortgage',
+      title: 'Mortgage Remortgage & Overpayments',
+      audience: 'homeowner',
+      category: 'Mortgage & Equity',
+      difficulty: 'Annual Review',
+      ukSchemeNote: 'Lock a product transfer up to 6 months before your fixed deal ends',
+      summary:
+        'Avoid rolling onto a lender’s Standard Variable Rate (SVR) and trim years of interest with small regular overpayments.',
+      checklist: [
+        {
+          id: 'chk-m1',
+          label: 'Compare whole-of-market remortgage rates 6 months before fix expiry',
+          saving: 960,
+          completed: false,
+        },
+        {
+          id: 'chk-m2',
+          label: 'Set up £75/mo penalty-free overpayment within 10% annual allowance',
+          saving: 340,
+          completed: false,
+        },
+        {
+          id: 'chk-m3',
+          label: 'Audit mortgage payment protection / life policy standalone quotes',
+          saving: 120,
+          completed: false,
+        },
+      ],
+    },
+    {
+      id: 'area-ho-green',
+      title: 'Green Home Grants, Solar & Insulation',
+      audience: 'homeowner',
+      category: 'Energy & Grants',
+      difficulty: 'Annual Review',
+      ukSchemeNote: 'UK Boiler Upgrade Scheme (£7,500 heat pump grant) & Great British Insulation Scheme',
+      summary:
+        'Cut heating loss and earn Smart Export Guarantee (SEG) payments for surplus rooftop solar electricity.',
+      checklist: [
+        {
+          id: 'chk-g1',
+          label: 'Top up loft insulation to 270mm & seal draughty letterbox/chimney',
+          saving: 290,
+          completed: true,
+        },
+        {
+          id: 'chk-g2',
+          label: 'Check Boiler Upgrade Scheme (£7,500) & EPC-linked green mortgage cashback',
+          saving: 360,
+          completed: false,
+        },
+        {
+          id: 'chk-g3',
+          label: 'Switch solar export to top Smart Export Guarantee (SEG) tariff',
+          saving: 210,
+          completed: false,
+        },
+      ],
+    },
+    {
+      id: 'area-ho-cover',
+      title: 'Buildings Insurance & Boiler Cover Audit',
+      audience: 'homeowner',
+      category: 'Insurance & Cover',
+      difficulty: '15 Mins',
+      ukSchemeNote: 'Renewing 21–26 days ahead typically beats auto-renewal by 18–25%',
+      summary:
+        'Replace costly standalone monthly boiler care plans with an annual local Gas Safe service plus bundled buildings cover.',
+      checklist: [
+        {
+          id: 'chk-c1',
+          label: 'Replace £28/mo boiler cover plan with £75 annual local service + emergency buffer',
+          saving: 165,
+          completed: false,
+        },
+        {
+          id: 'chk-c2',
+          label: 'Re-quote buildings & contents 23 days before renewal (avoid auto-renew)',
+          saving: 95,
+          completed: false,
+        },
+      ],
+    },
+    {
+      id: 'area-ho-tax',
+      title: 'Council Tax Band & Heating Efficiency',
+      audience: 'homeowner',
+      category: 'Property & Tax',
+      difficulty: 'Quick Win',
+      ukSchemeNote: 'Check neighbouring bands on GOV.UK before requesting a VOA review',
+      summary:
+        'Quick zero-cost boiler settings and property band checks that trim heating bills and recurring council charges.',
+      checklist: [
+        {
+          id: 'chk-t1',
+          label: 'Lower combi boiler heating flow temperature from 75°C to 58–60°C',
+          saving: 115,
+          completed: true,
+        },
+        {
+          id: 'chk-t2',
+          label: 'Bleed radiators & install reflective foil behind exterior-wall radiators',
+          saving: 65,
+          completed: false,
+        },
+        {
+          id: 'chk-t3',
+          label: 'Verify Council Tax band against identical street properties',
+          saving: 130,
+          completed: false,
+        },
+      ],
+    },
+    {
+      id: 'area-tn-rent',
+      title: 'Rent Renewal Negotiation & Deposit Protection',
+      audience: 'tenant',
+      category: 'Rent & Tenancy',
+      difficulty: 'Annual Review',
+      ukSchemeNote: 'Verify TDS / DPS / MyDeposits protection certificate within 30 days',
+      summary:
+        'Use local comparable listings and a clean payment track record to negotiate fair rent renewals and protect your full deposit.',
+      checklist: [
+        {
+          id: 'chk-r1',
+          label: 'Gather 4 comparable local listings 60 days before renewal to counter rent rises',
+          saving: 540,
+          completed: false,
+        },
+        {
+          id: 'chk-r2',
+          label: 'Document timestamped check-in/maintenance photos to prevent deposit deductions',
+          saving: 180,
+          completed: true,
+        },
+        {
+          id: 'chk-r3',
+          label: 'Request landlord repairs for draughty seals or EPC-E heating upgrades',
+          saving: 95,
+          completed: false,
+        },
+      ],
+    },
+    {
+      id: 'area-tn-water',
+      title: 'Free Water Meter & Assessed Flat Charge',
+      audience: 'tenant',
+      category: 'Water & Utilities',
+      difficulty: 'Quick Win',
+      ukSchemeNote: 'Tenants on 6+ month tenancies can request a free water meter from their supplier',
+      summary:
+        'If there are fewer occupants than bedrooms, switching from rateable water charges to a meter or assessed charge cuts bills fast.',
+      checklist: [
+        {
+          id: 'chk-w1',
+          label: 'Run water meter calculator — request free meter or assessed charge if flat cannot fit one',
+          saving: 145,
+          completed: false,
+        },
+        {
+          id: 'chk-w2',
+          label: 'Order free aerated showerhead & tap inserts from your local water company',
+          saving: 40,
+          completed: false,
+        },
+      ],
+    },
+    {
+      id: 'area-tn-cover',
+      title: 'Tenant Contents Cover & Zero-Deposit Audit',
+      audience: 'tenant',
+      category: 'Insurance & Cover',
+      difficulty: '15 Mins',
+      ukSchemeNote: 'Independent tenants’ contents cover is often 40% cheaper than letting-agent add-ons',
+      summary:
+        'Avoid non-refundable monthly zero-deposit scheme fees and bundled letting-agent insurance markups.',
+      checklist: [
+        {
+          id: 'chk-tc1',
+          label: 'Switch from letting-agent insurance to independent tenants’ contents policy',
+          saving: 85,
+          completed: false,
+        },
+        {
+          id: 'chk-tc2',
+          label: 'Avoid non-refundable monthly zero-deposit fees by using a protected cash deposit',
+          saving: 130,
+          completed: false,
+        },
+      ],
+    },
+    {
+      id: 'area-tn-flex',
+      title: 'No-Contract Broadband & Prepayment Meter Switch',
+      audience: 'tenant',
+      category: 'Broadband & Energy',
+      difficulty: '15 Mins',
+      ukSchemeNote: 'Ofgem rules allow free smart-meter swaps off expensive prepayment tariffs',
+      summary:
+        'Match broadband contract lengths to your tenancy break clause to eliminate £150+ early termination charges when moving.',
+      checklist: [
+        {
+          id: 'chk-tf1',
+          label: 'Choose 12-month or rolling 30-day broadband aligned to tenancy length',
+          saving: 155,
+          completed: false,
+        },
+        {
+          id: 'chk-tf2',
+          label: 'Check eligibility for £15–£20/mo broadband social tariffs or cashback deals',
+          saving: 110,
+          completed: false,
+        },
+        {
+          id: 'chk-tf3',
+          label: 'Request free switch from key/card prepayment meter to Direct Debit smart tariff',
+          saving: 80,
+          completed: false,
+        },
+      ],
+    },
+    {
+      id: 'area-both-energy',
+      title: 'Smart Off-Peak Energy & Appliance Timing',
+      audience: 'both',
+      category: 'Energy & Utilities',
+      difficulty: 'Quick Win',
+      ukSchemeNote: 'Works for both homeowners and tenants with a SMETS2 smart meter',
+      summary:
+        'Shift dishwashers, washing machines, and EV charging into off-peak windows and eliminate vampire standby loads.',
+      checklist: [
+        {
+          id: 'chk-be1',
+          label: 'Move laundry & dishwasher cycles to overnight off-peak / 30°C eco wash',
+          saving: 195,
+          completed: false,
+        },
+        {
+          id: 'chk-be2',
+          label: 'Submit monthly meter readings (or verify smart meter sync) to prevent estimated bills',
+          saving: 110,
+          completed: true,
+        },
+        {
+          id: 'chk-be3',
+          label: 'Put media/desk hubs on smart plugs to cut standby electricity draw',
+          saving: 85,
+          completed: false,
+        },
+      ],
+    },
+    {
+      id: 'area-both-subs',
+      title: 'Broadband, Family SIM-Only & Streaming Rotation',
+      audience: 'both',
+      category: 'Bills & Subscriptions',
+      difficulty: '15 Mins',
+      ukSchemeNote: 'Out-of-contract UK mobile & broadband customers overpay £180–£300/yr on average',
+      summary:
+        'Haggle broadband renewals, drop out-of-contract handset tariffs to £8–£10 SIM-only plans, and rotate streaming services monthly.',
+      checklist: [
+        {
+          id: 'chk-bs1',
+          label: 'Move out-of-contract mobiles onto £8–£10/mo SIM-only family deals',
+          saving: 165,
+          completed: false,
+        },
+        {
+          id: 'chk-bs2',
+          label: 'Rotate streaming subscriptions (keep 1–2 active instead of 4 simultaneously)',
+          saving: 130,
+          completed: false,
+        },
+      ],
+    },
+    {
+      id: 'area-both-family',
+      title: 'Tax-Free Childcare, Council Discounts & Food Savings',
+      audience: 'both',
+      category: 'Family & Living',
+      difficulty: '15 Mins',
+      ukSchemeNote: 'GOV.UK Tax-Free Childcare adds £2 for every £8 spent (up to £2,000/child/yr)',
+      summary:
+        'Claim every UK household allowance — from Tax-Free Childcare for after-school clubs to Council Tax single-person/student reliefs and railcards.',
+      checklist: [
+        {
+          id: 'chk-bf1',
+          label: 'Pay wraparound school clubs & holiday camps via GOV.UK Tax-Free Childcare',
+          saving: 640,
+          completed: false,
+        },
+        {
+          id: 'chk-bf2',
+          label: 'Check 25% Council Tax single-adult / student discount & 12-month spread',
+          saving: 220,
+          completed: false,
+        },
+        {
+          id: 'chk-bf3',
+          label: 'Use Family & Friends Railcard (1/3 off rail) + weekly meal plan to cut food waste',
+          saving: 320,
+          completed: false,
+        },
+      ],
+    },
+  ];
+}
+
 export function createInitialSeedData() {
   return {
     profile: {
       householdName: 'The Patel-Morgan Household',
       memberName: 'Priya Patel',
+      residencyType: 'homeowner',
       postcode: 'TW9 2AQ',
       town: 'Richmond, Surrey',
       whatsappNumber: '+447700900412',
@@ -146,6 +458,7 @@ export function createInitialSeedData() {
         summary: 'Renewing 21–26 days before expiry typically saves 18–24% on UK home policies.',
       },
     ],
+    savingAreas: createDefaultSavingAreas(),
     listings: [
       {
         id: 'list-1',

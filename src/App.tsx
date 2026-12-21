@@ -39,6 +39,7 @@ export default function App() {
   // Profile editor fields
   const [householdName, setHouseholdName] = useState('');
   const [memberName, setMemberName] = useState('');
+  const [residencyType, setResidencyType] = useState<'homeowner' | 'tenant'>('homeowner');
   const [postcode, setPostcode] = useState('');
   const [town, setTown] = useState('');
   const [whatsappNumber, setWhatsappNumber] = useState('');
@@ -59,6 +60,7 @@ export default function App() {
       setData(payload);
       setHouseholdName(payload.profile.householdName);
       setMemberName(payload.profile.memberName);
+      setResidencyType(payload.profile.residencyType || 'homeowner');
       setPostcode(payload.profile.postcode);
       setTown(payload.profile.town);
       setWhatsappNumber(payload.profile.whatsappNumber);
@@ -76,7 +78,7 @@ export default function App() {
     e.preventDefault();
     await apiRequest('/api/profile', {
       method: 'PATCH',
-      body: JSON.stringify({ householdName, memberName, postcode, town, whatsappNumber }),
+      body: JSON.stringify({ householdName, memberName, residencyType, postcode, town, whatsappNumber }),
     });
     setShowProfileModal(false);
     await loadPortal();
@@ -251,9 +253,11 @@ export default function App() {
           {activeTab === 'overview' && <OverviewSection data={data} onNavigate={navigateTo} />}
           {activeTab === 'bills' && (
             <BillsSavingsSection
+              profile={data.profile}
               bills={data.bills}
               goals={data.savingsGoals}
               tips={data.savingsTips}
+              savingAreas={data.savingAreas || []}
               onRefresh={loadPortal}
               onToast={(m) => showToast(m)}
             />
@@ -309,16 +313,28 @@ export default function App() {
             <div className="modal-header">
               <div>
                 <h2 className="section-heading">Household Profile</h2>
-                <p className="section-meta">Personalise your area, postcode, and default WhatsApp number</p>
+                <p className="section-meta">Personalise your residency mode, postcode, and default WhatsApp number</p>
               </div>
               <button className="btn btn-ghost" onClick={() => setShowProfileModal(false)}>
                 <X size={18} />
               </button>
             </div>
             <form className="form-grid" onSubmit={saveProfile}>
-              <div className="form-field full">
+              <div className="form-field">
                 <label className="field-label" htmlFor="prof-house">Household Name</label>
                 <input id="prof-house" className="input" required value={householdName} onChange={(e) => setHouseholdName(e.target.value)} />
+              </div>
+              <div className="form-field">
+                <label className="field-label" htmlFor="prof-residency">Residency Type</label>
+                <select
+                  id="prof-residency"
+                  className="select"
+                  value={residencyType}
+                  onChange={(e) => setResidencyType(e.target.value as 'homeowner' | 'tenant')}
+                >
+                  <option value="homeowner">Homeowner</option>
+                  <option value="tenant">Tenant / Renter</option>
+                </select>
               </div>
               <div className="form-field">
                 <label className="field-label" htmlFor="prof-member">Active Member Name</label>

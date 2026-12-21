@@ -1,36 +1,51 @@
 import { useState, type FormEvent } from 'react';
 import {
+  AlertCircle,
+  Building2,
   Check,
   CheckCircle2,
+  Circle,
   Clock,
-  AlertCircle,
+  Home,
+  Info,
+  MessageCircle,
   PiggyBank,
   Plus,
   Sparkles,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
-import { apiRequest, formatGBP, formatShortDate } from '../lib/api';
-import type { Bill, SavingsGoal, SavingsTip } from '../types/portal';
+import { apiRequest, buildWhatsAppLink, formatGBP, formatShortDate } from '../lib/api';
+import type { Bill, HouseholdProfile, SavingArea, SavingsGoal, SavingsTip } from '../types/portal';
 
 interface BillsSavingsSectionProps {
+  profile: HouseholdProfile;
   bills: Bill[];
   goals: SavingsGoal[];
   tips: SavingsTip[];
+  savingAreas: SavingArea[];
   onRefresh: () => Promise<void>;
   onToast: (msg: string) => void;
 }
 
+type AudienceView = 'homeowner' | 'tenant' | 'all';
+
 export function BillsSavingsSection({
+  profile,
   bills,
   goals,
   tips,
+  savingAreas,
   onRefresh,
   onToast,
 }: BillsSavingsSectionProps) {
+  const [audienceView, setAudienceView] = useState<AudienceView>(profile.residencyType || 'homeowner');
+  const [areaCategory, setAreaCategory] = useState<string>('All');
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [showBillModal, setShowBillModal] = useState(false);
   const [showGoalModal, setShowGoalModal] = useState(false);
+  const [showAreaModal, setShowAreaModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   // Add Bill state
@@ -49,6 +64,40 @@ export function BillsSavingsSection({
   const [goalMonthly, setGoalMonthly] = useState('150');
   const [goalCategory, setGoalCategory] = useState('Home Upgrade');
 
+  // Add Custom Saving Area state
+  const [areaTitle, setAreaTitle] = useState('');
+  const [areaAudience, setAreaAudience] = useState<'homeowner' | 'tenant' | 'both'>(
+    profile.residencyType || 'homeowner'
+  );
+  const [areaCatInput, setAreaCatInput] = useState('Energy & Utilities');
+  const [areaDifficulty, setAreaDifficulty] = useState('15 Mins');
+  const [areaSaving, setAreaSaving] = useState('180');
+  const [areaSchemeNote, setAreaSchemeNote] = useState('');
+  const [areaSummary, setAreaSummary] = useState('');
+  const [areaActionLabel, setAreaActionLabel] = useState('');
+
+  // Filter saving areas by Homeowner / Tenant / All
+  const audienceAreas = savingAreas.filter((area) => {
+    if (audienceView === 'all') return true;
+    return area.audience === audienceView || area.audience === 'both';
+  });
+
+  const availableAreaCategories = ['All', ...Array.from(new Set(audienceAreas.map((a) => a.category)))];
+  const visibleAreas =
+    areaCategory === 'All' || !availableAreaCategories.includes(areaCategory)
+      ? audienceAreas
+      : audienceAreas.filter((a) => a.category === areaCategory);
+
+  const areaTotalPotential = audienceAreas.reduce(
+    (sum, a) => sum + a.checklist.reduce((s, c) => s + c.saving, 0),
+    0
+  );
+  const areaUnlocked = audienceAreas.reduce(
+    (sum, a) => sum + a.checklist.filter((c) => c.completed).reduce((s, c) => s + c.saving, 0),
+    0
+  );
+  const areaRemaining = Math.max(0, areaTotalPotential - areaUnlocked);
+
   const categories = ['All', ...Array.from(new Set(bills.map((b) => b.category)))];
   const filteredBills =
     categoryFilter === 'All' ? bills : bills.filter((b) => b.category === categoryFilter);
@@ -56,14 +105,73 @@ export function BillsSavingsSection({
   const monthlyTotal = bills.reduce((sum, b) => sum + b.monthlyAmount, 0);
   const annualTotal = monthlyTotal * 12;
   const pendingBills = bills.filter((b) => b.status !== 'paid');
-  const availableSavings = tips
+  const availableTipSavings = tips
     .filter((t) => !t.applied)
     .reduce((sum, t) => sum + t.estimatedYearlySaving, 0);
-  const lockedSavings = tips
+  const lockedTipSavings = tips
     .filter((t) => t.applied)
     .reduce((sum, t) => sum + t.estimatedYearlySaving, 0);
   const totalSaved = goals.reduce((sum, g) => sum + g.currentAmount, 0);
   const totalTarget = goals.reduce((sum, g) => sum + g.targetAmount, 0);
+
+  async function switchAudience(next: AudienceView) {
+    setAudienceView(next);
+    setAreaCategory('All');
+    if ((next === 'homeowner' || next === 'tenant') && next !== profile.residencyType) {
+      await apiRequest('/api/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({ residencyType: next }),
+      });
+      await onRefresh();
+      onToast(
+        next === 'homeowner'
+          ? 'Switched savings profile to Homeowner mode.'
+          : 'Switched savings profile to Tenant / Renter mode.'
+      );
+    }
+  }
+
+  async function toggleChecklistItem(areaId: string, itemId: string, label: string, saving: number, wasDone: boolean) {
+    await apiRequest(`/api/saving-areas/${areaId}/checklist/${itemId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ completed: !wasDone }),
+    });
+    await onRefresh();
+    onToast(
+      !wasDone
+        ? `Unlocked ${formatGBP(saving)}/yr — "${label}".`
+        : `Re-opened saving step "${label}".`
+    );
+  }
+
+  async function handleAddSavingArea(e: FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      await apiRequest('/api/saving-areas', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: areaTitle,
+          audience: areaAudience,
+          category: areaCatInput,
+          difficulty: areaDifficulty,
+          estimatedYearlySaving: Number(areaSaving) || 120,
+          ukSchemeNote: areaSchemeNote,
+          summary: areaSummary,
+          actionLabel: areaActionLabel,
+        }),
+      });
+      setShowAreaModal(false);
+      setAreaTitle('');
+      setAreaSchemeNote('');
+      setAreaSummary('');
+      setAreaActionLabel('');
+      await onRefresh();
+      onToast(`Added "${areaTitle}" money-saving area.`);
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function toggleBillStatus(bill: Bill) {
     const nextStatus = bill.status === 'paid' ? 'due_soon' : 'paid';
@@ -157,14 +265,17 @@ export function BillsSavingsSection({
     <>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Home Bills &amp; Savings</h1>
+          <h1 className="page-title">Home Bills &amp; Money-Saving Hub</h1>
           <p className="page-subtitle">
-            Monitor recurring utilities, catch contract renewals before rates jump, and grow household savings pots.
+            Tailored UK money-saving areas for homeowners and tenants, recurring bill tracking, contract renewal alerts, and household savings pots.
           </p>
         </div>
         <div className="header-actions">
+          <button id="add-area-btn" className="btn btn-secondary" onClick={() => setShowAreaModal(true)}>
+            <Sparkles size={16} /> Add Saving Area
+          </button>
           <button id="add-goal-btn" className="btn btn-secondary" onClick={() => setShowGoalModal(true)}>
-            <PiggyBank size={16} /> New Savings Goal
+            <PiggyBank size={16} /> New Goal
           </button>
           <button id="add-bill-btn" className="btn btn-primary" onClick={() => setShowBillModal(true)}>
             <Plus size={16} /> Add Bill
@@ -176,30 +287,221 @@ export function BillsSavingsSection({
         <div className="kpi-card">
           <div className="kpi-label">Monthly Outgoings</div>
           <div className="kpi-value mono">{formatGBP(monthlyTotal, true)}</div>
-          <div className="kpi-sub">{formatGBP(annualTotal)} projected annually</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Awaiting Payment</div>
-          <div className="kpi-value mono">{pendingBills.length} bills</div>
           <div className="kpi-sub">
-            {formatGBP(pendingBills.reduce((s, b) => s + b.monthlyAmount, 0), true)} remaining this cycle
+            {formatGBP(annualTotal)}/yr • {pendingBills.length} awaiting payment
           </div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">Available Switches</div>
-          <div className="kpi-value mono" style={{ color: 'var(--accent-warm)' }}>
-            {formatGBP(availableSavings)}/yr
+          <div className="kpi-label">
+            <span>
+              {audienceView === 'homeowner'
+                ? 'Homeowner Savings Left'
+                : audienceView === 'tenant'
+                ? 'Tenant Savings Left'
+                : 'All Savings Remaining'}
+            </span>
           </div>
-          <div className="kpi-sub">{formatGBP(lockedSavings)}/yr already captured</div>
+          <div className="kpi-value mono" style={{ color: 'var(--accent-warm)' }}>
+            {formatGBP(areaRemaining + availableTipSavings)}/yr
+          </div>
+          <div className="kpi-sub">
+            Across {audienceAreas.length} saving areas + bill switches
+          </div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-label">Savings Unlocked</div>
+          <div className="kpi-value mono" style={{ color: 'var(--brand)' }}>
+            {formatGBP(areaUnlocked + lockedTipSavings)}/yr
+          </div>
+          <div className="kpi-sub">
+            Tick checklist actions below to lock in more
+          </div>
         </div>
         <div className="kpi-card">
           <div className="kpi-label">Household Savings Pots</div>
-          <div className="kpi-value mono" style={{ color: 'var(--brand)' }}>
-            {formatGBP(totalSaved)}
-          </div>
+          <div className="kpi-value mono">{formatGBP(totalSaved)}</div>
           <div className="kpi-sub">
             {totalTarget > 0 ? Math.round((totalSaved / totalTarget) * 100) : 0}% of {formatGBP(totalTarget)} target
           </div>
+        </div>
+      </section>
+
+      {/* Dedicated Homeowner & Tenant Money Saving Areas Hub */}
+      <section className="surface surface-pad" aria-label="Money saving areas for homeowners and tenants">
+        <div className="surface-header" style={{ marginBottom: 14 }}>
+          <div>
+            <h2 className="section-heading">Money-Saving Areas: Homeowners &amp; Tenants</h2>
+            <p className="section-meta">
+              Switch between Homeowner and Tenant playbooks — check off steps to track your real annual UK savings
+            </p>
+          </div>
+
+          <div className="segmented" role="tablist" aria-label="Residency saving mode">
+            <button
+              id="mode-homeowner"
+              role="tab"
+              aria-selected={audienceView === 'homeowner'}
+              className={`seg-btn ${audienceView === 'homeowner' ? 'active' : ''}`}
+              onClick={() => switchAudience('homeowner')}
+            >
+              <Home size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+              Homeowners ({savingAreas.filter((a) => a.audience === 'homeowner' || a.audience === 'both').length})
+            </button>
+            <button
+              id="mode-tenant"
+              role="tab"
+              aria-selected={audienceView === 'tenant'}
+              className={`seg-btn ${audienceView === 'tenant' ? 'active' : ''}`}
+              onClick={() => switchAudience('tenant')}
+            >
+              <Building2 size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+              Tenants / Renters ({savingAreas.filter((a) => a.audience === 'tenant' || a.audience === 'both').length})
+            </button>
+            <button
+              id="mode-all-areas"
+              role="tab"
+              aria-selected={audienceView === 'all'}
+              className={`seg-btn ${audienceView === 'all' ? 'active' : ''}`}
+              onClick={() => switchAudience('all')}
+            >
+              <Users size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+              All Areas ({savingAreas.length})
+            </button>
+          </div>
+        </div>
+
+        <div className="filter-bar" style={{ marginBottom: 18 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {availableAreaCategories.map((cat) => (
+              <button
+                key={cat}
+                className={`btn btn-sm ${areaCategory === cat ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setAreaCategory(cat)}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+          <span className="mono" style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
+            Unlocked {formatGBP(areaUnlocked)} of {formatGBP(areaTotalPotential)}/yr
+          </span>
+        </div>
+
+        <div className="cards-grid-2">
+          {visibleAreas.map((area) => {
+            const areaMax = area.checklist.reduce((s, c) => s + c.saving, 0);
+            const areaDone = area.checklist.filter((c) => c.completed).reduce((s, c) => s + c.saving, 0);
+            const pct = areaMax > 0 ? Math.round((areaDone / areaMax) * 100) : 0;
+            const audienceLabel =
+              area.audience === 'homeowner'
+                ? 'Homeowner'
+                : area.audience === 'tenant'
+                ? 'Tenant / Renter'
+                : 'Homeowner & Tenant';
+            const audienceBadgeClass =
+              area.audience === 'homeowner'
+                ? 'badge-brand'
+                : area.audience === 'tenant'
+                ? 'badge-tenant'
+                : 'badge-warm';
+
+            const shareLink = buildWhatsAppLink(
+              '',
+              `Home365AI Money-Saving Tip (${audienceLabel}): ${area.title} — potential saving up to ${formatGBP(areaMax)}/yr. ${area.ukSchemeNote}`
+            );
+
+            return (
+              <article key={area.id} className="saving-area-card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+                      <span className={`badge ${audienceBadgeClass}`}>{audienceLabel}</span>
+                      <span className="badge badge-neutral">{area.category}</span>
+                      <span className="badge badge-neutral">{area.difficulty}</span>
+                    </div>
+                    <h3 style={{ fontSize: '1.05rem', fontWeight: 600 }}>{area.title}</h3>
+                  </div>
+                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                    <div className="mono" style={{ fontWeight: 700, fontSize: '1.06rem', color: 'var(--brand-ink)' }}>
+                      {formatGBP(areaMax)}/yr
+                    </div>
+                    <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--ink-tertiary)' }}>
+                      {formatGBP(areaDone)} done
+                    </div>
+                  </div>
+                </div>
+
+                <p style={{ fontSize: '0.87rem', color: 'var(--ink-secondary)' }}>{area.summary}</p>
+
+                <div className="scheme-callout">
+                  <Info size={15} color="var(--brand)" style={{ flexShrink: 0, marginTop: 2 }} />
+                  <span>{area.ukSchemeNote}</span>
+                </div>
+
+                <div className="progress-track">
+                  <div className="progress-fill" style={{ width: `${pct}%` }} />
+                </div>
+
+                <div className="checklist-stack">
+                  {area.checklist.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`checklist-row ${item.completed ? 'done' : ''}`}
+                      onClick={() =>
+                        toggleChecklistItem(area.id, item.id, item.label, item.saving, item.completed)
+                      }
+                    >
+                      <span className="checklist-row-left">
+                        {item.completed ? (
+                          <CheckCircle2 size={17} color="var(--brand)" style={{ flexShrink: 0, marginTop: 1 }} />
+                        ) : (
+                          <Circle size={17} color="var(--border-strong)" style={{ flexShrink: 0, marginTop: 1 }} />
+                        )}
+                        <span className="checklist-label">{item.label}</span>
+                      </span>
+                      <span
+                        className="mono"
+                        style={{
+                          fontSize: '0.78rem',
+                          fontWeight: 600,
+                          color: item.completed ? 'var(--brand-ink)' : 'var(--accent-warm)',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {item.completed ? 'Saved ' : '+'}
+                        {formatGBP(item.saving)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                <div
+                  style={{
+                    marginTop: 'auto',
+                    paddingTop: 10,
+                    borderTop: '1px solid var(--border-hairline)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <span style={{ fontSize: '0.78rem', color: 'var(--ink-tertiary)' }}>
+                    {area.checklist.filter((c) => c.completed).length} of {area.checklist.length} actions completed
+                  </span>
+                  <a
+                    className="btn btn-whatsapp-soft btn-sm"
+                    href={shareLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <MessageCircle size={13} /> Share Tip
+                  </a>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
 
@@ -286,8 +588,8 @@ export function BillsSavingsSection({
           <section className="surface surface-pad">
             <div className="surface-header">
               <div>
-                <h2 className="section-heading">Smart Bill-Switching Savings</h2>
-                <p className="section-meta">Actionable ways to cut annual household bills</p>
+                <h2 className="section-heading">Quick Tariff Switches</h2>
+                <p className="section-meta">Immediate contract renewals flagged on your active bills</p>
               </div>
               <Sparkles size={18} color="var(--accent-warm)" />
             </div>
@@ -363,6 +665,119 @@ export function BillsSavingsSection({
         </div>
       </div>
 
+      {showAreaModal && (
+        <div className="modal-backdrop" onClick={() => setShowAreaModal(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h2 className="section-heading">Add Custom Money-Saving Area</h2>
+                <p className="section-meta">Track a saving opportunity for homeowners, tenants, or both</p>
+              </div>
+              <button className="btn btn-ghost" onClick={() => setShowAreaModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <form className="form-grid" onSubmit={handleAddSavingArea}>
+              <div className="form-field full">
+                <label className="field-label" htmlFor="area-title">Saving Area Title</label>
+                <input
+                  id="area-title"
+                  className="input"
+                  required
+                  placeholder="e.g. Service Charge & Ground Rent Review"
+                  value={areaTitle}
+                  onChange={(e) => setAreaTitle(e.target.value)}
+                />
+              </div>
+              <div className="form-field">
+                <label className="field-label" htmlFor="area-audience">Applies To</label>
+                <select
+                  id="area-audience"
+                  className="select"
+                  value={areaAudience}
+                  onChange={(e) => setAreaAudience(e.target.value as 'homeowner' | 'tenant' | 'both')}
+                >
+                  <option value="homeowner">Homeowners</option>
+                  <option value="tenant">Tenants / Renters</option>
+                  <option value="both">Both Homeowners &amp; Tenants</option>
+                </select>
+              </div>
+              <div className="form-field">
+                <label className="field-label" htmlFor="area-cat">Category</label>
+                <select id="area-cat" className="select" value={areaCatInput} onChange={(e) => setAreaCatInput(e.target.value)}>
+                  <option>Mortgage &amp; Equity</option>
+                  <option>Rent &amp; Tenancy</option>
+                  <option>Energy &amp; Grants</option>
+                  <option>Water &amp; Utilities</option>
+                  <option>Insurance &amp; Cover</option>
+                  <option>Broadband &amp; Energy</option>
+                  <option>Family &amp; Living</option>
+                </select>
+              </div>
+              <div className="form-field">
+                <label className="field-label" htmlFor="area-saving">Est. Yearly Saving (£)</label>
+                <input
+                  id="area-saving"
+                  className="input"
+                  type="number"
+                  min="10"
+                  required
+                  value={areaSaving}
+                  onChange={(e) => setAreaSaving(e.target.value)}
+                />
+              </div>
+              <div className="form-field">
+                <label className="field-label" htmlFor="area-diff">Effort</label>
+                <select id="area-diff" className="select" value={areaDifficulty} onChange={(e) => setAreaDifficulty(e.target.value)}>
+                  <option>Quick Win</option>
+                  <option>15 Mins</option>
+                  <option>Annual Review</option>
+                </select>
+              </div>
+              <div className="form-field full">
+                <label className="field-label" htmlFor="area-action">First Checklist Step</label>
+                <input
+                  id="area-action"
+                  className="input"
+                  required
+                  placeholder="e.g. Request itemised annual service charge statement"
+                  value={areaActionLabel}
+                  onChange={(e) => setAreaActionLabel(e.target.value)}
+                />
+              </div>
+              <div className="form-field full">
+                <label className="field-label" htmlFor="area-scheme">UK Scheme / Rule Note</label>
+                <input
+                  id="area-scheme"
+                  className="input"
+                  placeholder="Optional reference to UK grant, relief, or consumer right"
+                  value={areaSchemeNote}
+                  onChange={(e) => setAreaSchemeNote(e.target.value)}
+                />
+              </div>
+              <div className="form-field full">
+                <label className="field-label" htmlFor="area-summary">Summary</label>
+                <textarea
+                  id="area-summary"
+                  className="textarea"
+                  placeholder="How does this reduce annual household costs?"
+                  value={areaSummary}
+                  onChange={(e) => setAreaSummary(e.target.value)}
+                />
+              </div>
+              <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setShowAreaModal(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                  {submitting ? 'Saving...' : 'Add Saving Area'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {showBillModal && (
         <div className="modal-backdrop" onClick={() => setShowBillModal(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
@@ -396,6 +811,7 @@ export function BillsSavingsSection({
                   <option>Water</option>
                   <option>Insurance</option>
                   <option>Motoring</option>
+                  <option>Rent / Mortgage</option>
                   <option>Subscriptions</option>
                 </select>
               </div>
@@ -467,7 +883,7 @@ export function BillsSavingsSection({
             <div className="modal-header">
               <div>
                 <h2 className="section-heading">Create Savings Goal</h2>
-                <p className="section-meta">Set a target for home improvements, holidays, or emergency funds</p>
+                <p className="section-meta">Set a target for home improvements, deposits, or family plans</p>
               </div>
               <button className="btn btn-ghost" onClick={() => setShowGoalModal(false)}>
                 <X size={18} />
@@ -480,7 +896,7 @@ export function BillsSavingsSection({
                   id="goal-title"
                   className="input"
                   required
-                  placeholder="e.g. Solar Panels & Battery"
+                  placeholder="e.g. First-Home Deposit or Solar Battery"
                   value={goalTitle}
                   onChange={(e) => setGoalTitle(e.target.value)}
                 />
@@ -523,10 +939,10 @@ export function BillsSavingsSection({
                 <label className="field-label" htmlFor="goal-category">Category</label>
                 <select id="goal-category" className="select" value={goalCategory} onChange={(e) => setGoalCategory(e.target.value)}>
                   <option>Home Upgrade</option>
+                  <option>Home Deposit</option>
                   <option>Family</option>
                   <option>Reserve</option>
                   <option>Motoring</option>
-                  <option>Education</option>
                 </select>
               </div>
               <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>

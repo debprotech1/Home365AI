@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { createInitialSeedData } from './data/seed.js';
+import { createDefaultSavingAreas, createInitialSeedData } from './data/seed.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -23,7 +23,20 @@ function ensureStore() {
   }
   try {
     const raw = fs.readFileSync(DATA_FILE, 'utf8');
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    let dirty = false;
+    if (!parsed.profile?.residencyType) {
+      parsed.profile = { ...(parsed.profile || {}), residencyType: 'homeowner' };
+      dirty = true;
+    }
+    if (!Array.isArray(parsed.savingAreas) || parsed.savingAreas.length === 0) {
+      parsed.savingAreas = createDefaultSavingAreas();
+      dirty = true;
+    }
+    if (dirty) {
+      fs.writeFileSync(DATA_FILE, JSON.stringify(parsed, null, 2), 'utf8');
+    }
+    return parsed;
   } catch {
     const initial = createInitialSeedData();
     fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2), 'utf8');
@@ -82,9 +95,12 @@ app.get('/api/bootstrap', (_req, res) => {
 
 // Update household profile
 app.patch('/api/profile', (req, res) => {
-  const { householdName, memberName, postcode, town, whatsappNumber } = req.body || {};
+  const { householdName, memberName, residencyType, postcode, town, whatsappNumber } = req.body || {};
   if (householdName) store.profile.householdName = cleanString(householdName, 80);
   if (memberName) store.profile.memberName = cleanString(memberName, 60);
+  if (residencyType === 'homeowner' || residencyType === 'tenant') {
+    store.profile.residencyType = residencyType;
+  }
   if (postcode) store.profile.postcode = cleanString(postcode, 16);
   if (town) store.profile.town = cleanString(town, 60);
   if (whatsappNumber) store.profile.whatsappNumber = cleanString(whatsappNumber, 24);
@@ -180,6 +196,54 @@ app.post('/api/savings-tips/:id/apply', (req, res) => {
   tip.applied = !tip.applied;
   persistStore();
   res.json(tip);
+});
+
+app.post('/api/saving-areas', (req, res) => {
+  const { title, audience, category, difficulty, ukSchemeNote, summary, actionLabel, estimatedYearlySaving } = req.body || {};
+  const cleanTitle = cleanString(title, 100);
+  const saving = Math.max(10, Math.round(Number(estimatedYearlySaving) || 120));
+  if (!cleanTitle) {
+    return res.status(400).json({ error: 'Saving area title is required.' });
+  }
+  const validAudience = ['homeowner', 'tenant', 'both'].includes(audience) ? audience : 'both';
+  const area = {
+    id: makeId('area'),
+    title: cleanTitle,
+    audience: validAudience,
+    category: cleanString(category || 'Household', 40),
+    difficulty: cleanString(difficulty || '15 Mins', 24),
+    ukSchemeNote: cleanString(ukSchemeNote || 'Custom household saving checklist', 140),
+    summary: cleanString(summary || 'Track concrete steps to reduce annual household outgoings.', 300),
+    checklist: [
+      {
+        id: makeId('chk'),
+        label: cleanString(actionLabel || `Complete "${cleanTitle}" review`, 160),
+        saving,
+        completed: false,
+      },
+    ],
+  };
+  store.savingAreas.unshift(area);
+  persistStore();
+  res.status(201).json(area);
+});
+
+app.patch('/api/saving-areas/:areaId/checklist/:itemId', (req, res) => {
+  const area = store.savingAreas.find((a) => a.id === req.params.areaId);
+  if (!area) return res.status(404).json({ error: 'Saving area not found' });
+  const item = area.checklist.find((c) => c.id === req.params.itemId);
+  if (!item) return res.status(404).json({ error: 'Checklist item not found' });
+  item.completed = req.body?.completed !== undefined ? Boolean(req.body.completed) : !item.completed;
+  persistStore();
+  res.json(area);
+});
+
+app.delete('/api/saving-areas/:areaId', (req, res) => {
+  const idx = store.savingAreas.findIndex((a) => a.id === req.params.areaId);
+  if (idx === -1) return res.status(404).json({ error: 'Saving area not found' });
+  store.savingAreas.splice(idx, 1);
+  persistStore();
+  res.json({ ok: true });
 });
 
 // --- CARS & PROPERTY MARKETPLACE ---

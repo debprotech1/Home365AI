@@ -969,6 +969,84 @@ img {
   object-fit: cover;
 }
 
+/* Money Saving Areas (Homeowners & Tenants) */
+.saving-area-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.saving-area-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.badge-tenant {
+  background: #edf2fb;
+  color: #1f4d8f;
+}
+
+.scheme-callout {
+  background: var(--bg-subtle);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 0.81rem;
+  color: var(--ink-secondary);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.checklist-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.checklist-row {
+  width: 100%;
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.checklist-row:hover {
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
+}
+
+.checklist-row.done {
+  background: var(--brand-soft);
+  border-color: rgba(14, 90, 76, 0.22);
+}
+
+.checklist-row-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+.checklist-row.done .checklist-label {
+  text-decoration: line-through;
+  color: var(--ink-secondary);
+}
+
 /* Responsive */
 @media (max-width: 1080px) {
   .kpi-grid {
