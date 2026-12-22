@@ -21,6 +21,11 @@ import {
   hashPassword,
   verifyPassword,
 } from './data/extraSeed.js';
+import {
+  createDefaultAgentRules,
+  createDefaultAgentRuns,
+  executeAgentMission,
+} from './data/agentEngine.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -135,6 +140,14 @@ function hydrateAndMigrate(rawStore) {
   }
   if (!Array.isArray(parsed.friendInvites) || parsed.friendInvites.length === 0) {
     parsed.friendInvites = createDefaultFriendInvites();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.agentRules) || parsed.agentRules.length === 0) {
+    parsed.agentRules = createDefaultAgentRules();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.agentRuns) || parsed.agentRuns.length === 0) {
+    parsed.agentRuns = createDefaultAgentRuns();
     dirty = true;
   }
 
@@ -1642,6 +1655,46 @@ app.post('/api/discussions/:id/replies', (req, res) => {
   post.replies.push(reply);
   persistStore();
   res.status(201).json(post);
+});
+
+// --- AI AGENTIC ENGINE ---
+app.post('/api/agent/run', (req, res) => {
+  const { prompt, missionId } = req.body || {};
+  const cleanPrompt = cleanString(prompt || '', 300);
+  if (!cleanPrompt && !missionId) {
+    return res.status(400).json({ error: 'Please enter a task or choose an AI Agent mission.' });
+  }
+  const run = executeAgentMission({ store, prompt: cleanPrompt, missionId });
+  persistStore();
+  res.status(201).json({ run });
+});
+
+app.patch('/api/agent/rules/:id', (req, res) => {
+  const rule = (store.agentRules || []).find((r) => r.id === req.params.id);
+  if (!rule) return res.status(404).json({ error: 'Automation rule not found' });
+  rule.enabled = req.body?.enabled !== undefined ? Boolean(req.body.enabled) : !rule.enabled;
+  persistStore();
+  res.json(rule);
+});
+
+app.post('/api/agent/autopilot', (_req, res) => {
+  const role = store.profile?.userType || store.profile?.residencyType || 'homeowner';
+  const activeRules = (store.agentRules || []).filter(
+    (r) => r.enabled && (r.audience === 'all' || r.audience === role)
+  );
+  const runs = [];
+  const nowIso = new Date().toISOString();
+  for (const rule of activeRules) {
+    const run = executeAgentMission({
+      store,
+      prompt: `[Autopilot] ${rule.name}`,
+      missionId: rule.missionId,
+    });
+    rule.lastRunAt = nowIso;
+    runs.push(run);
+  }
+  persistStore();
+  res.status(201).json({ executedCount: runs.length, runs });
 });
 
 // Serve built frontend static assets

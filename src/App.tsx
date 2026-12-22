@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   BookOpen,
+  Bot,
   CalendarClock,
   CalendarHeart,
   Car,
@@ -26,6 +27,8 @@ import {
 } from 'lucide-react';
 import { apiRequest } from './lib/api';
 import { OverviewSection } from './components/OverviewSection';
+import { AgentStudioSection } from './components/AgentStudioSection';
+import { AgentDrawer } from './components/AgentDrawer';
 import { BillsSavingsSection } from './components/BillsSavingsSection';
 import { CalendarWarrantiesSection } from './components/CalendarWarrantiesSection';
 import { AlertsFinesSection } from './components/AlertsFinesSection';
@@ -69,6 +72,7 @@ export default function App() {
   const initialRoute = getInitialRoute();
   const [data, setData] = useState<PortalData | null>(null);
   const [activeHub, setActiveHub] = useState<HubId>(initialRoute.hub);
+  const [homeSub, setHomeSub] = useState<'overview' | 'agent'>('overview');
   const [moneySub, setMoneySub] = useState<'bills' | 'deals' | 'membership'>('bills');
   const [opsSub, setOpsSub] = useState<'calendar' | 'alerts'>('calendar');
   const [marketSub, setMarketSub] = useState<'marketplace' | 'services'>('marketplace');
@@ -81,6 +85,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
+  const [showAgentDrawer, setShowAgentDrawer] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | null>(null);
 
   // Profile editor fields
@@ -150,6 +155,10 @@ export default function App() {
     setSidebarOpen(false);
     if (target === 'overview') {
       setActiveHub('overview');
+      setHomeSub('overview');
+    } else if (target === 'agent') {
+      setActiveHub('overview');
+      setHomeSub('agent');
     } else if (target === 'money' || target === 'bills') {
       setActiveHub('money');
       setMoneySub('bills');
@@ -374,6 +383,9 @@ export default function App() {
             </div>
           </div>
           <div className="topbar-actions">
+            <button id="topbar-agent-btn" className="btn btn-primary btn-sm" onClick={() => setShowAgentDrawer(true)}>
+              <Bot size={14} /> AI Agent
+            </button>
             <button id="topbar-invite-btn" className="btn btn-whatsapp-soft btn-sm" onClick={() => setShowInviteModal(true)}>
               <UserPlus size={14} /> Invite Friends
             </button>
@@ -389,7 +401,7 @@ export default function App() {
                 <button id="open-login-btn" className="btn btn-secondary btn-sm" onClick={() => setAuthModalMode('login')}>
                   <LogIn size={14} /> Sign In
                 </button>
-                <button id="open-register-btn" className="btn btn-primary btn-sm" onClick={() => setAuthModalMode('register')}>
+                <button id="open-register-btn" className="btn btn-secondary btn-sm" onClick={() => setAuthModalMode('register')}>
                   <UserPlus size={14} /> Register
                 </button>
               </>
@@ -399,11 +411,46 @@ export default function App() {
 
         <main className="page-content">
           {activeHub === 'overview' && (
-            <OverviewSection
-              data={data}
-              onNavigate={navigateTo}
-              onOpenInviteFriends={() => setShowInviteModal(true)}
-            />
+            <>
+              <div className="segmented" role="tablist" aria-label="Home Hub views" style={{ width: 'fit-content' }}>
+                <button
+                  id="sub-home-overview"
+                  role="tab"
+                  aria-selected={homeSub === 'overview'}
+                  className={`seg-btn ${homeSub === 'overview' ? 'active' : ''}`}
+                  onClick={() => setHomeSub('overview')}
+                >
+                  <LayoutGrid size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+                  Overview
+                </button>
+                <button
+                  id="sub-home-agent"
+                  role="tab"
+                  aria-selected={homeSub === 'agent'}
+                  className={`seg-btn ${homeSub === 'agent' ? 'active' : ''}`}
+                  onClick={() => setHomeSub('agent')}
+                >
+                  <Bot size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+                  AI Agent Command Centre ({(data.agentRuns || []).length})
+                </button>
+              </div>
+
+              {homeSub === 'overview' ? (
+                <OverviewSection
+                  data={data}
+                  onNavigate={navigateTo}
+                  onOpenInviteFriends={() => setShowInviteModal(true)}
+                />
+              ) : (
+                <AgentStudioSection
+                  profile={data.profile}
+                  rules={data.agentRules || []}
+                  runs={data.agentRuns || []}
+                  onRefresh={loadPortal}
+                  onToast={showToast}
+                />
+              )}
+            </>
           )}
 
           {activeHub === 'money' && (
@@ -674,6 +721,17 @@ export default function App() {
             await loadPortal();
             showToast(msg);
           }}
+        />
+      )}
+
+      {showAgentDrawer && (
+        <AgentDrawer
+          profile={data.profile}
+          latestRun={(data.agentRuns || [])[0] || null}
+          onClose={() => setShowAgentDrawer(false)}
+          onOpenFullStudio={() => navigateTo('agent')}
+          onRefresh={loadPortal}
+          onToast={showToast}
         />
       )}
 

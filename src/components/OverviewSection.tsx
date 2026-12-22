@@ -68,16 +68,16 @@ export function OverviewSection({ data, onNavigate, onOpenInviteFriends }: Overv
             scan warranties, avoid fines, and invite friends to your local hub.
           </p>
           <div className="header-actions" style={{ marginTop: 6 }}>
-            <button id="overview-go-bills" className="btn btn-primary" onClick={() => onNavigate('bills')}>
+            <button id="overview-go-agent" className="btn btn-primary" onClick={() => onNavigate('agent')}>
+              <Sparkles size={16} />
+              Launch AI Agent
+            </button>
+            <button id="overview-go-bills" className="btn btn-secondary" onClick={() => onNavigate('bills')}>
               <PiggyBank size={16} />
-              Review {formatGBP(potentialSavings)} Savings
+              {formatGBP(potentialSavings)} Savings
             </button>
             <button id="overview-go-neighbours" className="btn btn-secondary" onClick={() => onNavigate('neighbours')}>
               People Next Door {incomingNeighbourInvites > 0 ? `(${incomingNeighbourInvites} invites)` : ''}
-            </button>
-            <button id="overview-go-services" className="btn btn-secondary" onClick={() => onNavigate('services')}>
-              <Wrench size={16} />
-              Local Traders
             </button>
             {onOpenInviteFriends && (
               <button id="overview-invite-friends" className="btn btn-whatsapp-soft" onClick={onOpenInviteFriends}>

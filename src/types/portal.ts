@@ -393,6 +393,36 @@ export interface DiscussionPost {
   replies: DiscussionReply[];
 }
 
+export interface AgentRule {
+  id: string;
+  name: string;
+  audience: 'all' | UserType;
+  description: string;
+  enabled: boolean;
+  lastRunAt: string;
+  missionId: string;
+}
+
+export interface AgentStep {
+  id: string;
+  tool: string;
+  title: string;
+  status: 'done' | 'running' | 'failed';
+  detail: string;
+}
+
+export interface AgentRun {
+  id: string;
+  prompt: string;
+  userType: UserType;
+  mode: string;
+  createdAt: string;
+  summary: string;
+  mutated: boolean;
+  waLink: string;
+  steps: AgentStep[];
+}
+
 export interface PortalData {
   currentUser: AuthUser | null;
   profile: HouseholdProfile;
@@ -421,6 +451,8 @@ export interface PortalData {
   discussions: DiscussionPost[];
   neighbours: NeighbourProfile[];
   friendInvites: FriendInvite[];
+  agentRules: AgentRule[];
+  agentRuns: AgentRun[];
   whatsappConfig: {
     cloudApiConfigured: boolean;
     mode: string;
@@ -429,6 +461,7 @@ export interface PortalData {
 
 export type PortalTab =
   | 'overview'
+  | 'agent'
   | 'money'
   | 'home_ops'
   | 'market'
