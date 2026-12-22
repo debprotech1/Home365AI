@@ -64,13 +64,16 @@ export function OverviewSection({ data, onNavigate }: OverviewSectionProps) {
               <PiggyBank size={16} />
               Review {formatGBP(potentialSavings)} Savings
             </button>
+            <button id="overview-go-calendar" className="btn btn-secondary" onClick={() => onNavigate('calendar')}>
+              <Calendar size={16} />
+              Calendar &amp; Warranties
+            </button>
+            <button id="overview-go-alerts" className="btn btn-secondary" onClick={() => onNavigate('alerts')}>
+              Safety &amp; Fines ({(data.fines || []).filter((f) => f.status !== 'resolved').length})
+            </button>
             <button id="overview-go-whatsapp" className="btn btn-whatsapp-soft" onClick={() => onNavigate('whatsapp')}>
               <MessageCircle size={16} />
-              Open WhatsApp Hub
-            </button>
-            <button id="overview-go-marketplace" className="btn btn-secondary" onClick={() => onNavigate('marketplace')}>
-              <Car size={16} />
-              Cars &amp; Homes
+              WhatsApp Hub
             </button>
           </div>
         </div>
@@ -107,23 +110,25 @@ export function OverviewSection({ data, onNavigate }: OverviewSectionProps) {
 
         <div className="kpi-card">
           <div className="kpi-label">
-            <span>Home &amp; Child Tasks</span>
+            <span>Warranties &amp; Fines Watch</span>
             <CheckCircle2 size={16} color="var(--brand)" />
           </div>
-          <div className="kpi-value mono">{openTasks.length} open</div>
+          <div className="kpi-value mono">
+            {(data.warranties || []).length} / {(data.fines || []).filter((f) => f.status !== 'resolved').length}
+          </div>
           <div className="kpi-sub">
-            {data.children.length} child profiles • {data.events.length} upcoming events
+            Warranties armed • open fine deadlines
           </div>
         </div>
 
         <div className="kpi-card">
           <div className="kpi-label">
-            <span>WhatsApp &amp; Community</span>
+            <span>Deals, Guides &amp; Kids</span>
             <MessageCircle size={16} color="var(--whatsapp)" />
           </div>
-          <div className="kpi-value mono">{data.whatsappMessages.length} sent</div>
+          <div className="kpi-value mono">{(data.deals || []).length} vouchers</div>
           <div className="kpi-sub">
-            {data.discussions.length} active neighbourhood threads
+            {(data.contentGuides || []).length} SEO guides • {openTasks.length} open tasks
           </div>
         </div>
       </section>

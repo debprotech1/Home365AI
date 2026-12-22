@@ -188,6 +188,9 @@ export function ServicesSection({
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <h2 style={{ fontSize: '1.08rem', fontWeight: 600 }}>{srv.businessName}</h2>
                         <span className="badge badge-brand">{srv.category}</span>
+                        {srv.warrantyPartner && (
+                          <span className="badge badge-warm">Auto-Warranty Partner</span>
+                        )}
                       </div>
                       <div style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', marginTop: 3 }}>
                         Led by {srv.providerName} • <ShieldCheck size={14} style={{ display: 'inline', verticalAlign: '-2px', color: 'var(--brand)' }} /> {srv.accreditation}

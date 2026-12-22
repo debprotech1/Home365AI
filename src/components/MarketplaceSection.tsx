@@ -2,8 +2,11 @@ import { useState, type FormEvent } from 'react';
 import {
   BadgeCheck,
   Car,
+  ChevronLeft,
+  ChevronRight,
   Heart,
   Home,
+  Images,
   MapPin,
   MessageCircle,
   Plus,
@@ -23,6 +26,8 @@ export function MarketplaceSection({ listings, onRefresh, onToast }: Marketplace
   const [typeFilter, setTypeFilter] = useState<'all' | 'car' | 'house' | 'saved'>('all');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<MarketplaceListing | null>(null);
+  const [galleryIndex, setGalleryIndex] = useState(0);
+  const [cardSlideIndex, setCardSlideIndex] = useState<Record<string, number>>({});
   const [inquiryNote, setInquiryNote] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -52,6 +57,20 @@ export function MarketplaceSection({ listings, onRefresh, onToast }: Marketplace
     }
     return true;
   });
+
+  function getPhotos(item: MarketplaceListing) {
+    return item.gallery && item.gallery.length > 0
+      ? item.gallery
+      : [{ url: item.image, caption: item.title }];
+  }
+
+  function openGalleryModal(item: MarketplaceListing, startIndex = 0) {
+    setSelected(item);
+    setGalleryIndex(startIndex);
+    setInquiryNote(
+      `Hi ${item.sellerName}, I saw your "${item.title}" (${formatGBP(item.price)}) on Home365AI. Could we arrange a viewing?`
+    );
+  }
 
   async function toggleSaved(item: MarketplaceListing) {
     await apiRequest(`/api/listings/${item.id}/save`, { method: 'PATCH' });
@@ -87,7 +106,7 @@ export function MarketplaceSection({ listings, onRefresh, onToast }: Marketplace
             }
           : {
               bedrooms: specA || '3 Beds',
-              sqft: specB || '1,400 sq ft',
+              sqft: specB || '1,450 sq ft',
               tenure: specC || 'Freehold',
               epc: 'EPC B',
             };
@@ -112,19 +131,21 @@ export function MarketplaceSection({ listings, onRefresh, onToast }: Marketplace
       setSpecB('');
       setSpecC('');
       await onRefresh();
-      onToast(`Listed "${newTitle}" on the Cars & Homes marketplace.`);
+      onToast(`Listed "${newTitle}" with photo gallery on the marketplace.`);
     } finally {
       setSubmitting(false);
     }
   }
 
+  const selectedPhotos = selected ? getPhotos(selected) : [];
+
   return (
     <>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Cars &amp; Property Marketplace</h1>
+          <h1 className="page-title">Cars &amp; Properties Photo Gallery</h1>
           <p className="page-subtitle">
-            Buy and sell family vehicles and homes directly with verified neighbours — message sellers on WhatsApp in one tap.
+            Explore multi-photo galleries for local family cars and homes — browse exterior, cabin, kitchen, and neighbourhood views, then message verified sellers on WhatsApp.
           </p>
         </div>
         <div className="header-actions">
@@ -157,7 +178,7 @@ export function MarketplaceSection({ listings, onRefresh, onToast }: Marketplace
           <input
             id="marketplace-search"
             className="input"
-            placeholder="Search EV, Victorian, postcode..."
+            placeholder="Search EV, Victorian, kitchen, postcode..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -165,88 +186,144 @@ export function MarketplaceSection({ listings, onRefresh, onToast }: Marketplace
       </div>
 
       <div className="cards-grid-2">
-        {filtered.map((item) => (
-          <article key={item.id} className="media-card">
-            <div className="media-frame">
-              <img src={item.image} alt={item.title} />
-              <div className="media-overlay-top">
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <span className="badge badge-brand">
-                    {item.type === 'car' ? 'Car for Sale' : 'House for Sale'}
-                  </span>
-                  {item.verified && (
-                    <span className="badge" style={{ background: 'rgba(255,255,255,0.92)', color: 'var(--brand-ink)' }}>
-                      <BadgeCheck size={13} /> Verified Seller
+        {filtered.map((item) => {
+          const photos = getPhotos(item);
+          const idx = cardSlideIndex[item.id] || 0;
+          const activePhoto = photos[idx] || photos[0];
+          return (
+            <article key={item.id} className="media-card">
+              <div className="media-frame">
+                <img
+                  src={activePhoto.url}
+                  alt={`${item.title} — ${activePhoto.caption}`}
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => openGalleryModal(item, idx)}
+                />
+                <div className="media-overlay-top">
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <span className="badge badge-brand">
+                      {item.type === 'car' ? 'Car for Sale' : 'House for Sale'}
                     </span>
-                  )}
-                </div>
-                <button
-                  className={`icon-pill-btn ${item.saved ? 'saved' : ''}`}
-                  aria-label={item.saved ? 'Unsave listing' : 'Save listing'}
-                  onClick={() => toggleSaved(item)}
-                >
-                  <Heart size={16} fill={item.saved ? 'currentColor' : 'none'} />
-                </button>
-              </div>
-            </div>
-
-            <div className="media-body">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
-                <div className="price-tag mono">{formatGBP(item.price)}</div>
-                <span style={{ fontSize: '0.78rem', color: 'var(--ink-tertiary)' }}>
-                  Posted {formatShortDate(item.postedAt)}
-                </span>
-              </div>
-
-              <div>
-                <h2 style={{ fontSize: '1.05rem', fontWeight: 600 }}>{item.title}</h2>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.84rem', color: 'var(--ink-secondary)', marginTop: 4 }}>
-                  <MapPin size={14} /> {item.location} • Seller: {item.sellerName}
-                </div>
-              </div>
-
-              <div className="spec-row">
-                {Object.values(item.specs).map((val, i) => (
-                  <span key={`${item.id}-spec-${i}`} className="spec-chip">
-                    {val}
-                  </span>
-                ))}
-              </div>
-
-              <p style={{ fontSize: '0.87rem', color: 'var(--ink-secondary)' }}>{item.description}</p>
-
-              <div className="card-footer-actions">
-                <span style={{ fontSize: '0.8rem', color: 'var(--ink-tertiary)' }}>
-                  {item.inquiries} neighbourhood {item.inquiries === 1 ? 'inquiry' : 'inquiries'}
-                </span>
-                <div style={{ display: 'flex', gap: 8 }}>
+                    {item.verified && (
+                      <span className="badge" style={{ background: 'rgba(255,255,255,0.92)', color: 'var(--brand-ink)' }}>
+                        <BadgeCheck size={13} /> Verified
+                      </span>
+                    )}
+                  </div>
                   <button
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => {
-                      setSelected(item);
-                      setInquiryNote(
-                        `Hi ${item.sellerName}, I saw your "${item.title}" (${formatGBP(item.price)}) on Home365AI. Could we arrange a viewing?`
-                      );
-                    }}
+                    className={`icon-pill-btn ${item.saved ? 'saved' : ''}`}
+                    aria-label={item.saved ? 'Unsave listing' : 'Save listing'}
+                    onClick={() => toggleSaved(item)}
                   >
-                    Details &amp; Inquire
-                  </button>
-                  <button className="btn btn-whatsapp btn-sm" onClick={() => sendWhatsAppInquiry(item)}>
-                    <MessageCircle size={14} /> WhatsApp
+                    <Heart size={16} fill={item.saved ? 'currentColor' : 'none'} />
                   </button>
                 </div>
+
+                {photos.length > 1 && (
+                  <div className="gallery-overlay-bottom">
+                    <span className="gallery-caption-pill">
+                      <Images size={12} /> {idx + 1}/{photos.length} • {activePhoto.caption}
+                    </span>
+                    <div style={{ display: 'flex', gap: 5 }}>
+                      <button
+                        type="button"
+                        className="icon-pill-btn"
+                        style={{ width: 28, height: 28 }}
+                        aria-label="Previous photo"
+                        onClick={() =>
+                          setCardSlideIndex((prev) => ({
+                            ...prev,
+                            [item.id]: (idx - 1 + photos.length) % photos.length,
+                          }))
+                        }
+                      >
+                        <ChevronLeft size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-pill-btn"
+                        style={{ width: 28, height: 28 }}
+                        aria-label="Next photo"
+                        onClick={() =>
+                          setCardSlideIndex((prev) => ({
+                            ...prev,
+                            [item.id]: (idx + 1) % photos.length,
+                          }))
+                        }
+                      >
+                        <ChevronRight size={15} />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
-          </article>
-        ))}
+
+              {photos.length > 1 && (
+                <div className="gallery-thumb-strip">
+                  {photos.map((p, pIdx) => (
+                    <button
+                      key={`${item.id}-th-${pIdx}`}
+                      type="button"
+                      className={`gallery-thumb ${pIdx === idx ? 'active' : ''}`}
+                      onClick={() => setCardSlideIndex((prev) => ({ ...prev, [item.id]: pIdx }))}
+                      aria-label={`View ${p.caption}`}
+                    >
+                      <img src={p.url} alt={p.caption} />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="media-body">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
+                  <div className="price-tag mono">{formatGBP(item.price)}</div>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--ink-tertiary)' }}>
+                    Posted {formatShortDate(item.postedAt)}
+                  </span>
+                </div>
+
+                <div>
+                  <h2 style={{ fontSize: '1.05rem', fontWeight: 600 }}>{item.title}</h2>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.84rem', color: 'var(--ink-secondary)', marginTop: 4 }}>
+                    <MapPin size={14} /> {item.location} • Seller: {item.sellerName}
+                  </div>
+                </div>
+
+                <div className="spec-row">
+                  {Object.values(item.specs).map((val, i) => (
+                    <span key={`${item.id}-spec-${i}`} className="spec-chip">
+                      {val}
+                    </span>
+                  ))}
+                </div>
+
+                <p style={{ fontSize: '0.87rem', color: 'var(--ink-secondary)' }}>{item.description}</p>
+
+                <div className="card-footer-actions">
+                  <span style={{ fontSize: '0.8rem', color: 'var(--ink-tertiary)' }}>
+                    {item.inquiries} {item.inquiries === 1 ? 'inquiry' : 'inquiries'}
+                  </span>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button className="btn btn-secondary btn-sm" onClick={() => openGalleryModal(item, idx)}>
+                      <Images size={14} /> Open Gallery
+                    </button>
+                    <button className="btn btn-whatsapp btn-sm" onClick={() => sendWhatsAppInquiry(item)}>
+                      <MessageCircle size={14} /> WhatsApp
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </article>
+          );
+        })}
       </div>
 
       {selected && (
         <div className="modal-backdrop" onClick={() => setSelected(null)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div>
-                <span className="badge badge-brand">{selected.type === 'car' ? 'Car Listing' : 'Property Listing'}</span>
+                <span className="badge badge-brand">{selected.type === 'car' ? 'Car Gallery' : 'Property Gallery'}</span>
                 <h2 className="section-heading" style={{ marginTop: 8 }}>{selected.title}</h2>
                 <p className="section-meta">
                   {formatGBP(selected.price)} • {selected.location} • Seller: {selected.sellerName}
@@ -256,11 +333,53 @@ export function MarketplaceSection({ listings, onRefresh, onToast }: Marketplace
                 <X size={18} />
               </button>
             </div>
-            <img
-              src={selected.image}
-              alt={selected.title}
-              style={{ borderRadius: 12, width: '100%', maxHeight: 220, objectFit: 'cover' }}
-            />
+
+            <div style={{ position: 'relative', borderRadius: 14, overflow: 'hidden', background: 'var(--bg-muted)' }}>
+              <img
+                src={selectedPhotos[galleryIndex]?.url || selected.image}
+                alt={selectedPhotos[galleryIndex]?.caption || selected.title}
+                style={{ width: '100%', maxHeight: 320, objectFit: 'cover' }}
+              />
+              {selectedPhotos.length > 1 && (
+                <div className="gallery-overlay-bottom">
+                  <span className="gallery-caption-pill">
+                    {galleryIndex + 1}/{selectedPhotos.length} • {selectedPhotos[galleryIndex]?.caption}
+                  </span>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      type="button"
+                      className="icon-pill-btn"
+                      onClick={() => setGalleryIndex((i) => (i - 1 + selectedPhotos.length) % selectedPhotos.length)}
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-pill-btn"
+                      onClick={() => setGalleryIndex((i) => (i + 1) % selectedPhotos.length)}
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {selectedPhotos.length > 1 && (
+              <div className="gallery-thumb-strip" style={{ padding: 0, border: 'none' }}>
+                {selectedPhotos.map((p, idx) => (
+                  <button
+                    key={`modal-th-${idx}`}
+                    type="button"
+                    className={`gallery-thumb ${idx === galleryIndex ? 'active' : ''}`}
+                    onClick={() => setGalleryIndex(idx)}
+                  >
+                    <img src={p.url} alt={p.caption} />
+                  </button>
+                ))}
+              </div>
+            )}
+
             <p style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)' }}>{selected.description}</p>
             <div className="form-field">
               <label className="field-label" htmlFor="inquiry-msg">WhatsApp Inquiry to {selected.sellerName}</label>
@@ -287,7 +406,7 @@ export function MarketplaceSection({ listings, onRefresh, onToast }: Marketplace
             <div className="modal-header">
               <div>
                 <h2 className="section-heading">List a Car or House</h2>
-                <p className="section-meta">Publish directly to local buyers with WhatsApp inquiries enabled</p>
+                <p className="section-meta">Publish directly to local buyers with photo gallery &amp; WhatsApp inquiries</p>
               </div>
               <button className="btn btn-ghost" onClick={() => setShowCreate(false)}>
                 <X size={18} />
@@ -332,75 +451,30 @@ export function MarketplaceSection({ listings, onRefresh, onToast }: Marketplace
               </div>
               <div className="form-field">
                 <label className="field-label" htmlFor="list-location">Area &amp; Postcode</label>
-                <input
-                  id="list-location"
-                  className="input"
-                  required
-                  value={newLocation}
-                  onChange={(e) => setNewLocation(e.target.value)}
-                />
+                <input id="list-location" className="input" required value={newLocation} onChange={(e) => setNewLocation(e.target.value)} />
               </div>
               <div className="form-field">
                 <label className="field-label" htmlFor="list-wa">Seller WhatsApp</label>
-                <input
-                  id="list-wa"
-                  className="input"
-                  required
-                  value={newWhatsapp}
-                  onChange={(e) => setNewWhatsapp(e.target.value)}
-                />
+                <input id="list-wa" className="input" required value={newWhatsapp} onChange={(e) => setNewWhatsapp(e.target.value)} />
               </div>
               <div className="form-field">
-                <label className="field-label" htmlFor="list-spec-a">
-                  {newType === 'car' ? 'Model Year' : 'Bedrooms'}
-                </label>
-                <input
-                  id="list-spec-a"
-                  className="input"
-                  placeholder={newType === 'car' ? '2024' : '3 Beds'}
-                  value={specA}
-                  onChange={(e) => setSpecA(e.target.value)}
-                />
+                <label className="field-label" htmlFor="list-spec-a">{newType === 'car' ? 'Model Year' : 'Bedrooms'}</label>
+                <input id="list-spec-a" className="input" placeholder={newType === 'car' ? '2024' : '3 Beds'} value={specA} onChange={(e) => setSpecA(e.target.value)} />
               </div>
               <div className="form-field">
-                <label className="field-label" htmlFor="list-spec-b">
-                  {newType === 'car' ? 'Mileage' : 'Floor Area'}
-                </label>
-                <input
-                  id="list-spec-b"
-                  className="input"
-                  placeholder={newType === 'car' ? '16,500 mi' : '1,450 sq ft'}
-                  value={specB}
-                  onChange={(e) => setSpecB(e.target.value)}
-                />
+                <label className="field-label" htmlFor="list-spec-b">{newType === 'car' ? 'Mileage' : 'Floor Area'}</label>
+                <input id="list-spec-b" className="input" placeholder={newType === 'car' ? '16,500 mi' : '1,450 sq ft'} value={specB} onChange={(e) => setSpecB(e.target.value)} />
               </div>
               <div className="form-field full">
-                <label className="field-label" htmlFor="list-spec-c">
-                  {newType === 'car' ? 'Fuel Type' : 'Tenure'}
-                </label>
-                <input
-                  id="list-spec-c"
-                  className="input"
-                  placeholder={newType === 'car' ? 'Electric / Hybrid / Petrol' : 'Freehold / Share of Freehold'}
-                  value={specC}
-                  onChange={(e) => setSpecC(e.target.value)}
-                />
+                <label className="field-label" htmlFor="list-spec-c">{newType === 'car' ? 'Fuel Type' : 'Tenure'}</label>
+                <input id="list-spec-c" className="input" placeholder={newType === 'car' ? 'Electric / Hybrid / Petrol' : 'Freehold / Share of Freehold'} value={specC} onChange={(e) => setSpecC(e.target.value)} />
               </div>
               <div className="form-field full">
                 <label className="field-label" htmlFor="list-desc">Description</label>
-                <textarea
-                  id="list-desc"
-                  className="textarea"
-                  required
-                  placeholder="Condition, service history, highlights, viewing availability..."
-                  value={newDescription}
-                  onChange={(e) => setNewDescription(e.target.value)}
-                />
+                <textarea id="list-desc" className="textarea" required value={newDescription} onChange={(e) => setNewDescription(e.target.value)} />
               </div>
               <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setShowCreate(false)}>
-                  Cancel
-                </button>
+                <button type="button" className="btn btn-secondary" onClick={() => setShowCreate(false)}>Cancel</button>
                 <button type="submit" className="btn btn-primary" disabled={submitting}>
                   {submitting ? 'Publishing...' : 'Publish Listing'}
                 </button>

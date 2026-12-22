@@ -1,26 +1,40 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
+  BookOpen,
+  CalendarClock,
   CalendarHeart,
   Car,
+  Crown,
   Home,
   LayoutGrid,
+  LogIn,
+  LogOut,
   MapPin,
   Menu,
   MessageCircle,
   MessagesSquare,
   PiggyBank,
   Settings,
+  ShieldAlert,
+  Tag,
+  UserPlus,
   Wrench,
   X,
 } from 'lucide-react';
 import { apiRequest } from './lib/api';
 import { OverviewSection } from './components/OverviewSection';
 import { BillsSavingsSection } from './components/BillsSavingsSection';
+import { CalendarWarrantiesSection } from './components/CalendarWarrantiesSection';
+import { AlertsFinesSection } from './components/AlertsFinesSection';
 import { MarketplaceSection } from './components/MarketplaceSection';
 import { ServicesSection } from './components/ServicesSection';
-import { WhatsAppHubSection } from './components/WhatsAppHubSection';
+import { DealsSection } from './components/DealsSection';
+import { MembershipSection } from './components/MembershipSection';
 import { FamilyEventsSection } from './components/FamilyEventsSection';
+import { ContentHubSection } from './components/ContentHubSection';
+import { WhatsAppHubSection } from './components/WhatsAppHubSection';
 import { DiscussionSection } from './components/DiscussionSection';
+import { AuthModal } from './components/AuthModal';
 import type { PortalData, PortalTab } from './types/portal';
 
 interface ToastState {
@@ -28,13 +42,25 @@ interface ToastState {
   link?: { label: string; href: string };
 }
 
+function getInitialRoute(): { tab: PortalTab; guideSlug: string | null } {
+  const path = window.location.pathname || '/';
+  if (path.startsWith('/guides/')) {
+    const slug = decodeURIComponent(path.replace(/^\/guides\//, '').replace(/\/$/, ''));
+    return { tab: 'content', guideSlug: slug || null };
+  }
+  return { tab: 'overview', guideSlug: null };
+}
+
 export default function App() {
+  const initialRoute = getInitialRoute();
   const [data, setData] = useState<PortalData | null>(null);
-  const [activeTab, setActiveTab] = useState<PortalTab>('overview');
+  const [activeTab, setActiveTab] = useState<PortalTab>(initialRoute.tab);
+  const [initialGuideSlug, setInitialGuideSlug] = useState<string | null>(initialRoute.guideSlug);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | null>(null);
 
   // Profile editor fields
   const [householdName, setHouseholdName] = useState('');
@@ -85,9 +111,19 @@ export default function App() {
     showToast('Household profile updated.');
   }
 
+  async function handleLogout() {
+    await apiRequest('/api/auth/logout', { method: 'POST' });
+    await loadPortal();
+    showToast('Signed out of your account.');
+  }
+
   function navigateTo(tab: PortalTab) {
     setActiveTab(tab);
     setSidebarOpen(false);
+    if (tab !== 'content' && window.location.pathname.startsWith('/guides/') && window.history?.replaceState) {
+      window.history.replaceState(null, '', '/');
+      setInitialGuideSlug(null);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -114,48 +150,96 @@ export default function App() {
     );
   }
 
-  const navItems: {
-    id: PortalTab;
-    label: string;
-    icon: typeof LayoutGrid;
-    badge?: string | number;
+  const navGroups: {
+    groupLabel: string;
+    items: { id: PortalTab; label: string; icon: typeof LayoutGrid; badge?: string | number }[];
   }[] = [
-    { id: 'overview', label: 'Home Hub', icon: LayoutGrid },
     {
-      id: 'bills',
-      label: 'Bills & Savings',
-      icon: PiggyBank,
-      badge: data.bills.filter((b) => b.status !== 'paid').length,
+      groupLabel: 'My Home & Savings',
+      items: [
+        { id: 'overview', label: 'Home Hub', icon: LayoutGrid },
+        {
+          id: 'bills',
+          label: 'Bills & Money Savings',
+          icon: PiggyBank,
+          badge: data.savingAreas?.length || 0,
+        },
+        {
+          id: 'calendar',
+          label: 'Calendar & Warranties',
+          icon: CalendarClock,
+          badge: data.warranties?.length || 0,
+        },
+        {
+          id: 'alerts',
+          label: 'Safety & Fines Alerts',
+          icon: ShieldAlert,
+          badge: (data.fines || []).filter((f) => f.status !== 'resolved').length,
+        },
+      ],
     },
     {
-      id: 'marketplace',
-      label: 'Cars & Homes',
-      icon: Car,
-      badge: data.listings.length,
+      groupLabel: 'Marketplace & Perks',
+      items: [
+        {
+          id: 'marketplace',
+          label: 'Cars & Homes Gallery',
+          icon: Car,
+          badge: data.listings.length,
+        },
+        {
+          id: 'services',
+          label: 'Home Services',
+          icon: Wrench,
+          badge: data.services.length,
+        },
+        {
+          id: 'deals',
+          label: 'Deals & Vouchers',
+          icon: Tag,
+          badge: data.deals?.length || 0,
+        },
+        {
+          id: 'membership',
+          label: 'Membership Plans',
+          icon: Crown,
+          badge:
+            data.profile.membershipTier === 'family_pro'
+              ? 'Pro'
+              : data.profile.membershipTier === 'plus'
+              ? 'Plus'
+              : 'Free',
+        },
+      ],
     },
     {
-      id: 'services',
-      label: 'Home Services',
-      icon: Wrench,
-      badge: data.services.length,
-    },
-    {
-      id: 'whatsapp',
-      label: 'WhatsApp Hub',
-      icon: MessageCircle,
-      badge: data.whatsappMessages.length,
-    },
-    {
-      id: 'family',
-      label: 'Home, Kids & Events',
-      icon: CalendarHeart,
-      badge: data.tasks.filter((t) => !t.completed).length,
-    },
-    {
-      id: 'discussions',
-      label: 'Discussion Board',
-      icon: MessagesSquare,
-      badge: data.discussions.length,
+      groupLabel: 'Family, Guides & Community',
+      items: [
+        {
+          id: 'family',
+          label: 'Kids, Travel & Events',
+          icon: CalendarHeart,
+          badge: data.children.length,
+        },
+        {
+          id: 'content',
+          label: 'Guides Hub (SEO/GEO)',
+          icon: BookOpen,
+          badge: data.contentGuides?.length || 0,
+        },
+        {
+          id: 'whatsapp',
+          label: 'WhatsApp Hub',
+          icon: MessageCircle,
+          badge: data.whatsappMessages.length,
+        },
+        {
+          id: 'discussions',
+          label: 'Discussion Board',
+          icon: MessagesSquare,
+          badge: data.discussions.length,
+        },
+      ],
     },
   ];
 
@@ -165,6 +249,13 @@ export default function App() {
     .join('')
     .slice(0, 2)
     .toUpperCase();
+
+  const tierLabel =
+    data.profile.membershipTier === 'family_pro'
+      ? 'Family Pro'
+      : data.profile.membershipTier === 'plus'
+      ? 'Plus Member'
+      : 'Free Plan';
 
   return (
     <div className="app-shell">
@@ -181,28 +272,30 @@ export default function App() {
           </div>
         </div>
 
-        <div>
-          <div className="nav-group-label">Portal Modules</div>
-          <nav className="nav-list">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  id={`nav-${item.id}`}
-                  className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
-                  onClick={() => navigateTo(item.id)}
-                >
-                  <span className="nav-item-left">
-                    <Icon size={18} />
-                    <span>{item.label}</span>
-                  </span>
-                  {item.badge !== undefined && <span className="nav-badge">{item.badge}</span>}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
+        {navGroups.map((group) => (
+          <div key={group.groupLabel}>
+            <div className="nav-group-label">{group.groupLabel}</div>
+            <nav className="nav-list">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    id={`nav-${item.id}`}
+                    className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
+                    onClick={() => navigateTo(item.id)}
+                  >
+                    <span className="nav-item-left">
+                      <Icon size={17} />
+                      <span>{item.label}</span>
+                    </span>
+                    {item.badge !== undefined && <span className="nav-badge">{item.badge}</span>}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        ))}
 
         <div className="sidebar-footer">
           <button
@@ -214,7 +307,7 @@ export default function App() {
             <div style={{ minWidth: 0, flex: 1 }}>
               <div className="household-title">{data.profile.memberName}</div>
               <div className="household-meta">
-                {data.profile.postcode} • {data.profile.town}
+                {tierLabel} • {data.profile.postcode}
               </div>
             </div>
             <Settings size={15} color="var(--ink-tertiary)" />
@@ -240,12 +333,33 @@ export default function App() {
             </div>
           </div>
           <div className="topbar-actions">
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={() => navigateTo('membership')}
+              title="Manage Membership Plan"
+            >
+              <Crown size={14} color="var(--accent-warm)" /> {tierLabel}
+            </button>
             <button className="btn btn-whatsapp-soft btn-sm" onClick={() => navigateTo('whatsapp')}>
               <MessageCircle size={15} /> WhatsApp
             </button>
-            <button className="btn btn-secondary btn-sm" onClick={() => setShowProfileModal(true)}>
-              Household Profile
-            </button>
+            {data.currentUser ? (
+              <>
+                <span className="badge badge-brand">{data.currentUser.name}</span>
+                <button id="logout-btn" className="btn btn-secondary btn-sm" onClick={handleLogout}>
+                  <LogOut size={14} /> Sign Out
+                </button>
+              </>
+            ) : (
+              <>
+                <button id="open-login-btn" className="btn btn-secondary btn-sm" onClick={() => setAuthModalMode('login')}>
+                  <LogIn size={14} /> Sign In
+                </button>
+                <button id="open-register-btn" className="btn btn-primary btn-sm" onClick={() => setAuthModalMode('register')}>
+                  <UserPlus size={14} /> Register
+                </button>
+              </>
+            )}
           </div>
         </header>
 
@@ -258,6 +372,28 @@ export default function App() {
               goals={data.savingsGoals}
               tips={data.savingsTips}
               savingAreas={data.savingAreas || []}
+              onRefresh={loadPortal}
+              onToast={(m) => showToast(m)}
+            />
+          )}
+          {activeTab === 'calendar' && (
+            <CalendarWarrantiesSection
+              bills={data.bills}
+              houseWorks={data.houseWorks || []}
+              bookings={data.bookings}
+              warranties={data.warranties || []}
+              fines={data.fines || []}
+              events={data.events}
+              services={data.services}
+              onRefresh={loadPortal}
+              onToast={showToast}
+            />
+          )}
+          {activeTab === 'alerts' && (
+            <AlertsFinesSection
+              securityAlerts={data.securityAlerts || []}
+              fines={data.fines || []}
+              postcode={data.profile.postcode}
               onRefresh={loadPortal}
               onToast={(m) => showToast(m)}
             />
@@ -278,6 +414,42 @@ export default function App() {
               onToast={showToast}
             />
           )}
+          {activeTab === 'deals' && (
+            <DealsSection
+              deals={data.deals || []}
+              profile={data.profile}
+              onRefresh={loadPortal}
+              onNavigate={navigateTo}
+              onToast={(m) => showToast(m)}
+            />
+          )}
+          {activeTab === 'membership' && (
+            <MembershipSection
+              profile={data.profile}
+              plans={data.membershipPlans || []}
+              onRefresh={loadPortal}
+              onToast={(m) => showToast(m)}
+            />
+          )}
+          {activeTab === 'family' && (
+            <FamilyEventsSection
+              childrenList={data.children}
+              childRewards={data.childRewards || []}
+              tasks={data.tasks}
+              events={data.events}
+              travelIdeas={data.travelIdeas || []}
+              onRefresh={loadPortal}
+              onToast={(m) => showToast(m)}
+            />
+          )}
+          {activeTab === 'content' && (
+            <ContentHubSection
+              guides={data.contentGuides || []}
+              initialSlug={initialGuideSlug}
+              onRefresh={loadPortal}
+              onToast={(m) => showToast(m)}
+            />
+          )}
           {activeTab === 'whatsapp' && (
             <WhatsAppHubSection
               contacts={data.whatsappContacts}
@@ -286,15 +458,6 @@ export default function App() {
               modeLabel={data.whatsappConfig.mode}
               onRefresh={loadPortal}
               onToast={showToast}
-            />
-          )}
-          {activeTab === 'family' && (
-            <FamilyEventsSection
-              childrenList={data.children}
-              tasks={data.tasks}
-              events={data.events}
-              onRefresh={loadPortal}
-              onToast={(m) => showToast(m)}
             />
           )}
           {activeTab === 'discussions' && (
@@ -306,6 +469,17 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {authModalMode && (
+        <AuthModal
+          initialMode={authModalMode}
+          onClose={() => setAuthModalMode(null)}
+          onSuccess={async (msg) => {
+            await loadPortal();
+            showToast(msg);
+          }}
+        />
+      )}
 
       {showProfileModal && (
         <div className="modal-backdrop" onClick={() => setShowProfileModal(false)}>

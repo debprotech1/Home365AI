@@ -6,6 +6,32 @@ export interface HouseholdProfile {
   town: string;
   whatsappNumber: string;
   currency: string;
+  membershipTier: 'free' | 'plus' | 'family_pro';
+  billingCycle: 'monthly' | 'annual';
+}
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  householdName: string;
+  residencyType: 'homeowner' | 'tenant';
+  postcode: string;
+  town: string;
+  whatsappNumber: string;
+  membershipTier: 'free' | 'plus' | 'family_pro';
+  billingCycle: 'monthly' | 'annual';
+  createdAt: string;
+}
+
+export interface MembershipPlan {
+  id: 'free' | 'plus' | 'family_pro';
+  name: string;
+  monthlyPrice: number;
+  annualPrice: number;
+  badge: string;
+  tagline: string;
+  features: string[];
 }
 
 export interface SavingChecklistItem {
@@ -60,6 +86,11 @@ export interface SavingsTip {
   summary: string;
 }
 
+export interface ListingPhoto {
+  url: string;
+  caption: string;
+}
+
 export interface MarketplaceListing {
   id: string;
   type: 'car' | 'house';
@@ -70,6 +101,7 @@ export interface MarketplaceListing {
   sellerName: string;
   sellerWhatsapp: string;
   image: string;
+  gallery?: ListingPhoto[];
   postedAt: string;
   saved: boolean;
   verified: boolean;
@@ -99,6 +131,7 @@ export interface ServiceProvider {
   coverage: string;
   accreditation: string;
   whatsapp: string;
+  warrantyPartner?: boolean;
   image: string;
   summary: string;
   reviews: ServiceReview[];
@@ -114,6 +147,112 @@ export interface ServiceBooking {
   notes: string;
   status: 'requested' | 'confirmed' | 'completed' | 'cancelled';
   createdAt: string;
+}
+
+export interface ContentGuide {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  audience: string;
+  region: string;
+  readTime: string;
+  updatedAt: string;
+  author: string;
+  metaDescription: string;
+  quickAnswer: string;
+  keyFacts: string[];
+  sections: { heading: string; body: string }[];
+  faqs: { question: string; answer: string }[];
+}
+
+export interface DealOffer {
+  id: string;
+  title: string;
+  brand: string;
+  category: string;
+  discountBadge: string;
+  voucherCode: string;
+  memberTier: 'free' | 'plus';
+  estimatedSaving: number;
+  expiresAt: string;
+  claims: number;
+  summary: string;
+  terms: string;
+}
+
+export interface WarrantyRecord {
+  id: string;
+  itemName: string;
+  brand: string;
+  model: string;
+  serialNumber: string;
+  category: string;
+  purchaseDate: string;
+  expiryDate: string;
+  warrantyYears: number;
+  autoAssignEnabled: boolean;
+  autoAssignDaysBefore: number;
+  assignedServiceId: string;
+  assignedBusinessName: string;
+  autoAssignStatus: 'armed' | 'assigned' | 'resolved';
+  scanSource: string;
+  notes: string;
+}
+
+export interface SecurityAlert {
+  id: string;
+  title: string;
+  category: string;
+  severity: 'high' | 'advisory' | 'resolved';
+  location: string;
+  reportedBy: string;
+  verified: boolean;
+  reportedAt: string;
+  confirmations: number;
+  confirmed: boolean;
+  advice: string;
+}
+
+export interface FineAlert {
+  id: string;
+  title: string;
+  fineType: string;
+  authority: string;
+  reference: string;
+  amountAtRisk: number;
+  discountedAmount: number;
+  dueDate: string;
+  status: 'action_needed' | 'upcoming' | 'appealing' | 'resolved';
+  whatsappAlert: boolean;
+  notes: string;
+}
+
+export interface HouseWorkItem {
+  id: string;
+  title: string;
+  category: string;
+  dueDate: string;
+  frequency: string;
+  assignedTo: string;
+  estimatedCost: number;
+  completed: boolean;
+}
+
+export interface TravelIdea {
+  id: string;
+  title: string;
+  destination: string;
+  region: string;
+  duration: string;
+  bestSeason: string;
+  estimatedBudget: number;
+  kidAges: string;
+  travelTime: string;
+  image: string;
+  saved: boolean;
+  moneySavingTip: string;
+  highlights: string[];
 }
 
 export interface WhatsAppContact {
@@ -151,6 +290,20 @@ export interface ChildClub {
   activity: string;
 }
 
+export interface ChildAchievement {
+  id: string;
+  type: 'Task' | 'Activity' | 'Homework' | 'School Result';
+  title: string;
+  points: number;
+  date: string;
+}
+
+export interface ChildRewardOption {
+  id: string;
+  title: string;
+  cost: number;
+}
+
 export interface ChildProfile {
   id: string;
   name: string;
@@ -161,6 +314,8 @@ export interface ChildProfile {
   emergencyContact: string;
   rewardStars: number;
   clubs: ChildClub[];
+  achievements?: ChildAchievement[];
+  redeemedRewards?: { id: string; title: string; cost: number; date: string }[];
 }
 
 export interface HomeTask {
@@ -208,7 +363,9 @@ export interface DiscussionPost {
 }
 
 export interface PortalData {
+  currentUser: AuthUser | null;
   profile: HouseholdProfile;
+  membershipPlans: MembershipPlan[];
   bills: Bill[];
   savingsGoals: SavingsGoal[];
   savingsTips: SavingsTip[];
@@ -216,6 +373,14 @@ export interface PortalData {
   listings: MarketplaceListing[];
   services: ServiceProvider[];
   bookings: ServiceBooking[];
+  contentGuides: ContentGuide[];
+  deals: DealOffer[];
+  warranties: WarrantyRecord[];
+  securityAlerts: SecurityAlert[];
+  fines: FineAlert[];
+  houseWorks: HouseWorkItem[];
+  travelIdeas: TravelIdea[];
+  childRewards: ChildRewardOption[];
   whatsappContacts: WhatsAppContact[];
   whatsappTemplates: WhatsAppTemplate[];
   whatsappMessages: WhatsAppMessage[];
@@ -232,8 +397,13 @@ export interface PortalData {
 export type PortalTab =
   | 'overview'
   | 'bills'
+  | 'calendar'
+  | 'alerts'
   | 'marketplace'
   | 'services'
-  | 'whatsapp'
+  | 'deals'
+  | 'membership'
   | 'family'
+  | 'content'
+  | 'whatsapp'
   | 'discussions';

@@ -4,6 +4,21 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createDefaultSavingAreas, createInitialSeedData } from './data/seed.js';
+import {
+  createDefaultChildAchievements,
+  createDefaultChildRewards,
+  createDefaultContentGuides,
+  createDefaultDeals,
+  createDefaultFines,
+  createDefaultHouseWorks,
+  createDefaultMembershipPlans,
+  createDefaultSecurityAlerts,
+  createDefaultTravelIdeas,
+  createDefaultUsers,
+  createDefaultWarranties,
+  hashPassword,
+  verifyPassword,
+} from './data/extraSeed.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -11,36 +26,147 @@ const __dirname = path.dirname(__filename);
 const DATA_DIR = path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'home365.json');
 const DIST_DIR = path.join(__dirname, 'dist');
+const SESSION_COOKIE = 'home365_session';
+const SESSION_SECRET = process.env.SESSION_SECRET || 'home365ai-local-session-secret-v1';
+
+function buildDefaultGallery(listing) {
+  if (listing.type === 'car') {
+    return [
+      { url: listing.image, caption: 'Exterior Driveway View' },
+      { url: '/images/car-interior.jpg', caption: 'Cabin, Touchscreen & Panoramic Roof' },
+      { url: listing.id === 'list-1' ? '/images/car-hatchback.jpg' : '/images/car-ev-suv.jpg', caption: 'Street Angle & Wheel Detail' },
+    ];
+  }
+  return [
+    { url: listing.image, caption: 'Front Elevation & Kerb Appeal' },
+    { url: '/images/house-kitchen.jpg', caption: 'Open-Plan Kitchen Diner & Garden Doors' },
+    { url: '/images/community-fair.jpg', caption: 'Leafy Local Neighbourhood & Green' },
+  ];
+}
+
+function hydrateAndMigrate(rawStore) {
+  const parsed = rawStore || createInitialSeedData();
+  let dirty = false;
+
+  if (!parsed.profile) {
+    parsed.profile = createInitialSeedData().profile;
+    dirty = true;
+  }
+  if (!parsed.profile.residencyType) {
+    parsed.profile.residencyType = 'homeowner';
+    dirty = true;
+  }
+  if (!parsed.profile.membershipTier) {
+    parsed.profile.membershipTier = 'free';
+    dirty = true;
+  }
+  if (!parsed.profile.billingCycle) {
+    parsed.profile.billingCycle = 'monthly';
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.savingAreas) || parsed.savingAreas.length === 0) {
+    parsed.savingAreas = createDefaultSavingAreas();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.users) || parsed.users.length === 0) {
+    parsed.users = createDefaultUsers();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.membershipPlans) || parsed.membershipPlans.length === 0) {
+    parsed.membershipPlans = createDefaultMembershipPlans();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.contentGuides) || parsed.contentGuides.length === 0) {
+    parsed.contentGuides = createDefaultContentGuides();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.deals) || parsed.deals.length === 0) {
+    parsed.deals = createDefaultDeals();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.warranties) || parsed.warranties.length === 0) {
+    parsed.warranties = createDefaultWarranties();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.securityAlerts) || parsed.securityAlerts.length === 0) {
+    parsed.securityAlerts = createDefaultSecurityAlerts();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.fines) || parsed.fines.length === 0) {
+    parsed.fines = createDefaultFines();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.houseWorks) || parsed.houseWorks.length === 0) {
+    parsed.houseWorks = createDefaultHouseWorks();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.travelIdeas) || parsed.travelIdeas.length === 0) {
+    parsed.travelIdeas = createDefaultTravelIdeas();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.childRewards) || parsed.childRewards.length === 0) {
+    parsed.childRewards = createDefaultChildRewards();
+    dirty = true;
+  }
+
+  // Enrich listings with gallery photos
+  if (Array.isArray(parsed.listings)) {
+    for (const listing of parsed.listings) {
+      if (!Array.isArray(listing.gallery) || listing.gallery.length === 0) {
+        listing.gallery = buildDefaultGallery(listing);
+        dirty = true;
+      }
+    }
+  }
+
+  // Enrich children with achievements + points
+  if (Array.isArray(parsed.children)) {
+    for (const child of parsed.children) {
+      if (!Array.isArray(child.achievements)) {
+        child.achievements = createDefaultChildAchievements(child.id);
+        child.rewardStars = child.achievements.reduce((s, a) => s + a.points, 0);
+        dirty = true;
+      }
+      if (!Array.isArray(child.redeemedRewards)) {
+        child.redeemedRewards = [];
+        dirty = true;
+      }
+    }
+  }
+
+  // Enrich services with warrantyPartner badge
+  if (Array.isArray(parsed.services)) {
+    for (const srv of parsed.services) {
+      if (srv.warrantyPartner === undefined) {
+        srv.warrantyPartner = srv.id === 'srv-1' || srv.id === 'srv-2';
+        dirty = true;
+      }
+    }
+  }
+
+  return { parsed, dirty };
+}
 
 function ensureStore() {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   if (!fs.existsSync(DATA_FILE)) {
-    const initial = createInitialSeedData();
-    fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2), 'utf8');
-    return initial;
+    const { parsed } = hydrateAndMigrate(createInitialSeedData());
+    fs.writeFileSync(DATA_FILE, JSON.stringify(parsed, null, 2), 'utf8');
+    return parsed;
   }
   try {
     const raw = fs.readFileSync(DATA_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    let dirty = false;
-    if (!parsed.profile?.residencyType) {
-      parsed.profile = { ...(parsed.profile || {}), residencyType: 'homeowner' };
-      dirty = true;
-    }
-    if (!Array.isArray(parsed.savingAreas) || parsed.savingAreas.length === 0) {
-      parsed.savingAreas = createDefaultSavingAreas();
-      dirty = true;
-    }
+    const { parsed, dirty } = hydrateAndMigrate(JSON.parse(raw));
     if (dirty) {
       fs.writeFileSync(DATA_FILE, JSON.stringify(parsed, null, 2), 'utf8');
     }
     return parsed;
   } catch {
-    const initial = createInitialSeedData();
-    fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2), 'utf8');
-    return initial;
+    const { parsed } = hydrateAndMigrate(createInitialSeedData());
+    fs.writeFileSync(DATA_FILE, JSON.stringify(parsed, null, 2), 'utf8');
+    return parsed;
   }
 }
 
@@ -54,6 +180,14 @@ function persistStore() {
 
 function makeId(prefix) {
   return `${prefix}-${crypto.randomBytes(4).toString('hex')}`;
+}
+
+function slugify(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 72);
 }
 
 function normalizePhone(phone) {
@@ -70,8 +204,176 @@ function cleanString(value, maxLen = 400) {
   return String(value ?? '').trim().slice(0, maxLen);
 }
 
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// --- Session Cookie Helpers ---
+function signSessionToken(userId) {
+  const payload = Buffer.from(JSON.stringify({ uid: userId, iat: Date.now() })).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifySessionToken(token) {
+  if (!token || !token.includes('.')) return null;
+  const [payload, sig] = token.split('.');
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  if (sig.length !== expected.length) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return parsed?.uid || null;
+  } catch {
+    return null;
+  }
+}
+
+function parseCookies(req) {
+  const header = req.headers.cookie || '';
+  const result = {};
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx > 0) {
+      const k = part.slice(0, idx).trim();
+      const v = part.slice(idx + 1).trim();
+      result[k] = decodeURIComponent(v);
+    }
+  }
+  return result;
+}
+
+function sanitizeUser(user) {
+  if (!user) return null;
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    householdName: user.householdName,
+    residencyType: user.residencyType || 'homeowner',
+    postcode: user.postcode,
+    town: user.town,
+    whatsappNumber: user.whatsappNumber,
+    membershipTier: user.membershipTier || 'free',
+    billingCycle: user.billingCycle || 'monthly',
+    createdAt: user.createdAt,
+  };
+}
+
+function getCurrentUser(req) {
+  const cookies = parseCookies(req);
+  const uid = verifySessionToken(cookies[SESSION_COOKIE]);
+  if (!uid) return null;
+  return store.users.find((u) => u.id === uid) || null;
+}
+
+function setSessionCookie(res, userId) {
+  const token = signSessionToken(userId);
+  res.setHeader(
+    'Set-Cookie',
+    `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 14}`
+  );
+}
+
+function clearSessionCookie(res) {
+  res.setHeader('Set-Cookie', `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+}
+
 const app = express();
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '4mb' }));
+
+// --- SEO & GEO INDEXABLE ENDPOINTS ---
+app.get('/robots.txt', (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  res.type('text/plain').send(
+    `User-agent: *\nAllow: /\nAllow: /guides/\nSitemap: ${baseUrl}/sitemap.xml\n`
+  );
+});
+
+app.get('/sitemap.xml', (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const urls = [
+    { loc: `${baseUrl}/`, lastmod: new Date().toISOString().slice(0, 10), priority: '1.0' },
+    ...store.contentGuides.map((g) => ({
+      loc: `${baseUrl}/guides/${encodeURIComponent(g.slug)}`,
+      lastmod: g.updatedAt || new Date().toISOString().slice(0, 10),
+      priority: '0.85',
+    })),
+  ];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+    .map(
+      (u) =>
+        `  <url>\n    <loc>${escapeHtml(u.loc)}</loc>\n    <lastmod>${escapeHtml(u.lastmod)}</lastmod>\n    <priority>${u.priority}</priority>\n  </url>`
+    )
+    .join('\n')}\n</urlset>`;
+  res.type('application/xml').send(xml);
+});
+
+// Server-side SEO/GEO metadata injection for indexable guide URLs
+app.get('/guides/:slug', (req, res, next) => {
+  const guide = store.contentGuides.find((g) => g.slug === req.params.slug);
+  const indexPath = path.join(DIST_DIR, 'index.html');
+  if (!guide || !fs.existsSync(indexPath)) return next();
+
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const canonical = `${baseUrl}/guides/${encodeURIComponent(guide.slug)}`;
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Article',
+        headline: guide.title,
+        description: guide.metaDescription,
+        author: { '@type': 'Organization', name: guide.author || 'Home365AI' },
+        dateModified: guide.updatedAt,
+        datePublished: guide.updatedAt,
+        mainEntityOfPage: canonical,
+        spatialCoverage: { '@type': 'Place', name: guide.region || 'United Kingdom' },
+        articleSection: guide.category,
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home365AI', item: `${baseUrl}/` },
+          { '@type': 'ListItem', position: 2, name: guide.category, item: `${baseUrl}/guides/${guide.slug}` },
+          { '@type': 'ListItem', position: 3, name: guide.title, item: canonical },
+        ],
+      },
+      ...(guide.faqs?.length
+        ? [
+            {
+              '@type': 'FAQPage',
+              mainEntity: guide.faqs.map((faq) => ({
+                '@type': 'Question',
+                name: faq.question,
+                acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+              })),
+            },
+          ]
+        : []),
+    ],
+  };
+
+  let html = fs.readFileSync(indexPath, 'utf8');
+  html = html.replace(/<title>.*?<\/title>/, `<title>${escapeHtml(guide.title)} | Home365AI</title>`);
+  const seoHead = `
+    <meta name="description" content="${escapeHtml(guide.metaDescription)}" />
+    <link rel="canonical" href="${escapeHtml(canonical)}" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="${escapeHtml(guide.title)}" />
+    <meta property="og:description" content="${escapeHtml(guide.metaDescription)}" />
+    <meta property="og:url" content="${escapeHtml(canonical)}" />
+    <meta name="geo.region" content="GB" />
+    <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
+  `;
+  html = html.replace('</head>', `${seoHead}\n  </head>`);
+  res.type('text/html').send(html);
+});
 
 // Health check
 app.get('/api/health', (_req, res) => {
@@ -82,13 +384,99 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-// Bootstrap entire portal state
-app.get('/api/bootstrap', (_req, res) => {
+// --- AUTHENTICATION (REGISTER / LOGIN / LOGOUT / ME) ---
+app.get('/api/auth/me', (req, res) => {
+  const user = getCurrentUser(req);
+  res.json({ user: sanitizeUser(user) });
+});
+
+app.post('/api/auth/register', (req, res) => {
+  const { name, email, password, householdName, residencyType, postcode, town, whatsappNumber, membershipTier } =
+    req.body || {};
+  const cleanName = cleanString(name, 70);
+  const cleanEmail = cleanString(email, 120).toLowerCase();
+  const rawPassword = String(password || '');
+  if (!cleanName || !cleanEmail.includes('@') || rawPassword.length < 6) {
+    return res.status(400).json({ error: 'Name, valid email, and a password of at least 6 characters are required.' });
+  }
+  if (store.users.some((u) => u.email.toLowerCase() === cleanEmail)) {
+    return res.status(409).json({ error: 'An account with this email already exists. Try signing in instead.' });
+  }
+  const tier = ['free', 'plus', 'family_pro'].includes(membershipTier) ? membershipTier : 'free';
+  const resType = residencyType === 'tenant' ? 'tenant' : 'homeowner';
+  const user = {
+    id: makeId('usr'),
+    name: cleanName,
+    email: cleanEmail,
+    passwordHash: hashPassword(rawPassword),
+    householdName: cleanString(householdName || `${cleanName.split(' ')[0]}'s Household`, 80),
+    residencyType: resType,
+    postcode: cleanString(postcode || store.profile.postcode, 16),
+    town: cleanString(town || store.profile.town, 60),
+    whatsappNumber: cleanString(whatsappNumber || store.profile.whatsappNumber, 24),
+    membershipTier: tier,
+    billingCycle: 'monthly',
+    createdAt: new Date().toISOString(),
+  };
+  store.users.push(user);
+  // Sync active portal profile with newly registered user
+  store.profile = {
+    ...store.profile,
+    memberName: user.name,
+    householdName: user.householdName,
+    residencyType: user.residencyType,
+    postcode: user.postcode,
+    town: user.town,
+    whatsappNumber: user.whatsappNumber,
+    membershipTier: user.membershipTier,
+    billingCycle: user.billingCycle,
+  };
+  persistStore();
+  setSessionCookie(res, user.id);
+  res.status(201).json({ user: sanitizeUser(user), profile: store.profile });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const { email, password } = req.body || {};
+  const cleanEmail = cleanString(email, 120).toLowerCase();
+  const user = store.users.find((u) => u.email.toLowerCase() === cleanEmail);
+  if (!user || !verifyPassword(password || '', user.passwordHash)) {
+    return res.status(401).json({ error: 'Invalid email or password. Try demo: priya@home365.uk / home365demo' });
+  }
+  store.profile = {
+    ...store.profile,
+    memberName: user.name,
+    householdName: user.householdName,
+    residencyType: user.residencyType || 'homeowner',
+    postcode: user.postcode,
+    town: user.town,
+    whatsappNumber: user.whatsappNumber,
+    membershipTier: user.membershipTier || 'free',
+    billingCycle: user.billingCycle || 'monthly',
+  };
+  persistStore();
+  setSessionCookie(res, user.id);
+  res.json({ user: sanitizeUser(user), profile: store.profile });
+});
+
+app.post('/api/auth/logout', (_req, res) => {
+  clearSessionCookie(res);
+  res.json({ ok: true });
+});
+
+// --- BOOTSTRAP ---
+app.get('/api/bootstrap', (req, res) => {
+  const currentUser = sanitizeUser(getCurrentUser(req));
+  const { users: _hiddenUsers, ...publicStore } = store;
   res.json({
-    ...store,
+    ...publicStore,
+    currentUser,
     whatsappConfig: {
       cloudApiConfigured: Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID),
-      mode: process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID ? 'WhatsApp Business Cloud API' : 'Direct Click-to-Chat (wa.me) + Local Dispatch Log',
+      mode:
+        process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID
+          ? 'WhatsApp Business Cloud API'
+          : 'Direct Click-to-Chat (wa.me) + Local Dispatch Log',
     },
   });
 });
@@ -104,13 +492,41 @@ app.patch('/api/profile', (req, res) => {
   if (postcode) store.profile.postcode = cleanString(postcode, 16);
   if (town) store.profile.town = cleanString(town, 60);
   if (whatsappNumber) store.profile.whatsappNumber = cleanString(whatsappNumber, 24);
+  const currentUser = getCurrentUser(req);
+  if (currentUser) {
+    currentUser.householdName = store.profile.householdName;
+    currentUser.name = store.profile.memberName;
+    currentUser.residencyType = store.profile.residencyType;
+    currentUser.postcode = store.profile.postcode;
+    currentUser.town = store.profile.town;
+    currentUser.whatsappNumber = store.profile.whatsappNumber;
+  }
   persistStore();
   res.json(store.profile);
 });
 
+// --- MEMBERSHIP PLANS ---
+app.post('/api/membership/select', (req, res) => {
+  const { tier, billingCycle } = req.body || {};
+  if (!['free', 'plus', 'family_pro'].includes(tier)) {
+    return res.status(400).json({ error: 'Invalid membership plan.' });
+  }
+  const cycle = billingCycle === 'annual' ? 'annual' : 'monthly';
+  store.profile.membershipTier = tier;
+  store.profile.billingCycle = cycle;
+  const currentUser = getCurrentUser(req);
+  if (currentUser) {
+    currentUser.membershipTier = tier;
+    currentUser.billingCycle = cycle;
+  }
+  persistStore();
+  res.json({ membershipTier: tier, billingCycle: cycle, profile: store.profile });
+});
+
 // --- HOME BILLS & SAVINGS ---
 app.post('/api/bills', (req, res) => {
-  const { provider, category, monthlyAmount, dueDate, status, contractEnds, autoPay, potentialSavingYearly, notes } = req.body || {};
+  const { provider, category, monthlyAmount, dueDate, status, contractEnds, autoPay, potentialSavingYearly, notes } =
+    req.body || {};
   const name = cleanString(provider, 80);
   const amount = Number(monthlyAmount);
   if (!name || !Number.isFinite(amount) || amount <= 0) {
@@ -199,7 +615,8 @@ app.post('/api/savings-tips/:id/apply', (req, res) => {
 });
 
 app.post('/api/saving-areas', (req, res) => {
-  const { title, audience, category, difficulty, ukSchemeNote, summary, actionLabel, estimatedYearlySaving } = req.body || {};
+  const { title, audience, category, difficulty, ukSchemeNote, summary, actionLabel, estimatedYearlySaving } =
+    req.body || {};
   const cleanTitle = cleanString(title, 100);
   const saving = Math.max(10, Math.round(Number(estimatedYearlySaving) || 120));
   if (!cleanTitle) {
@@ -246,6 +663,300 @@ app.delete('/api/saving-areas/:areaId', (req, res) => {
   res.json({ ok: true });
 });
 
+// --- SEO / GEO CONTENT HUB ---
+app.post('/api/guides', (req, res) => {
+  const { title, category, audience, region, metaDescription, quickAnswer, body, faqQuestion, faqAnswer } =
+    req.body || {};
+  const cleanTitle = cleanString(title, 140);
+  if (!cleanTitle) return res.status(400).json({ error: 'Guide title is required.' });
+  const baseSlug = slugify(cleanTitle) || makeId('guide');
+  const slug = store.contentGuides.some((g) => g.slug === baseSlug) ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
+  const guide = {
+    id: makeId('guide'),
+    slug,
+    title: cleanTitle,
+    category: cleanString(category || 'Home Bills & Energy', 50),
+    audience: cleanString(audience || 'Homeowners & Tenants', 40),
+    region: cleanString(region || 'United Kingdom', 60),
+    readTime: '4 min read',
+    updatedAt: new Date().toISOString().slice(0, 10),
+    author: store.profile.memberName,
+    metaDescription: cleanString(metaDescription || quickAnswer || cleanTitle, 220),
+    quickAnswer: cleanString(quickAnswer || body || cleanTitle, 500),
+    keyFacts: [cleanString(quickAnswer || cleanTitle, 200)],
+    sections: [
+      {
+        heading: 'Key Action Steps',
+        body: cleanString(body || quickAnswer || 'Practical steps for UK households.', 1600),
+      },
+    ],
+    faqs:
+      faqQuestion && faqAnswer
+        ? [{ question: cleanString(faqQuestion, 180), answer: cleanString(faqAnswer, 400) }]
+        : [],
+  };
+  store.contentGuides.unshift(guide);
+  persistStore();
+  res.status(201).json(guide);
+});
+
+// --- DEALS, DISCOUNTS & VOUCHERS ---
+app.post('/api/deals', (req, res) => {
+  const { title, brand, category, discountBadge, voucherCode, memberTier, estimatedSaving, expiresAt, summary } =
+    req.body || {};
+  const cleanTitle = cleanString(title, 120);
+  if (!cleanTitle) return res.status(400).json({ error: 'Deal title is required.' });
+  const deal = {
+    id: makeId('deal'),
+    title: cleanTitle,
+    brand: cleanString(brand || 'Local Partner', 60),
+    category: cleanString(category || 'Home & Garden', 40),
+    discountBadge: cleanString(discountBadge || '15% OFF', 24),
+    voucherCode: cleanString(voucherCode || 'HOME365SAVE', 30).toUpperCase(),
+    memberTier: memberTier === 'plus' ? 'plus' : 'free',
+    estimatedSaving: Math.max(5, Math.round(Number(estimatedSaving) || 30)),
+    expiresAt: cleanString(expiresAt || '2027-03-31', 20),
+    claims: 1,
+    summary: cleanString(summary || 'Member-submitted household deal.', 280),
+    terms: 'Check provider terms when applying voucher.',
+  };
+  store.deals.unshift(deal);
+  persistStore();
+  res.status(201).json(deal);
+});
+
+app.post('/api/deals/:id/claim', (req, res) => {
+  const deal = store.deals.find((d) => d.id === req.params.id);
+  if (!deal) return res.status(404).json({ error: 'Deal not found' });
+  deal.claims = (deal.claims || 0) + 1;
+  persistStore();
+  res.json(deal);
+});
+
+// --- WARRANTIES & AUTO-ASSIGN TO TRADERS ---
+app.post('/api/warranties', (req, res) => {
+  const {
+    itemName,
+    brand,
+    model,
+    serialNumber,
+    category,
+    purchaseDate,
+    expiryDate,
+    warrantyYears,
+    autoAssignEnabled,
+    autoAssignDaysBefore,
+    assignedServiceId,
+    scanSource,
+    notes,
+  } = req.body || {};
+  const cleanItem = cleanString(itemName, 110);
+  if (!cleanItem || !expiryDate) {
+    return res.status(400).json({ error: 'Item name and warranty expiry date are required.' });
+  }
+  const matchedService =
+    store.services.find((s) => s.id === assignedServiceId) ||
+    store.services.find((s) => s.category === category) ||
+    store.services[0];
+  const warranty = {
+    id: makeId('war'),
+    itemName: cleanItem,
+    brand: cleanString(brand || 'Home Appliance', 50),
+    model: cleanString(model || 'Standard', 50),
+    serialNumber: cleanString(serialNumber || `SN-${crypto.randomBytes(3).toString('hex').toUpperCase()}`, 40),
+    category: cleanString(category || matchedService?.category || 'Plumbing & Heating', 50),
+    purchaseDate: cleanString(purchaseDate || new Date().toISOString().slice(0, 10), 20),
+    expiryDate: cleanString(expiryDate, 20),
+    warrantyYears: Math.max(1, Math.min(15, Number(warrantyYears) || 2)),
+    autoAssignEnabled: autoAssignEnabled !== false,
+    autoAssignDaysBefore: Math.max(7, Math.min(90, Number(autoAssignDaysBefore) || 30)),
+    assignedServiceId: matchedService?.id || 'srv-1',
+    assignedBusinessName: matchedService?.businessName || 'Thameside Heating & Smart Boilers',
+    autoAssignStatus: 'armed',
+    scanSource: cleanString(scanSource || 'Mobile Receipt Scan', 40),
+    notes: cleanString(notes || 'Scanned via Home365AI Mobile Warranty Scanner.', 260),
+  };
+  store.warranties.unshift(warranty);
+  persistStore();
+  res.status(201).json(warranty);
+});
+
+app.patch('/api/warranties/:id', (req, res) => {
+  const warranty = store.warranties.find((w) => w.id === req.params.id);
+  if (!warranty) return res.status(404).json({ error: 'Warranty not found' });
+  if (req.body?.autoAssignEnabled !== undefined) warranty.autoAssignEnabled = Boolean(req.body.autoAssignEnabled);
+  if (req.body?.autoAssignDaysBefore !== undefined) {
+    warranty.autoAssignDaysBefore = Math.max(7, Math.min(90, Number(req.body.autoAssignDaysBefore) || 30));
+  }
+  if (req.body?.assignedServiceId) {
+    const srv = store.services.find((s) => s.id === req.body.assignedServiceId);
+    if (srv) {
+      warranty.assignedServiceId = srv.id;
+      warranty.assignedBusinessName = srv.businessName;
+    }
+  }
+  persistStore();
+  res.json(warranty);
+});
+
+app.post('/api/warranties/:id/auto-assign', (req, res) => {
+  const warranty = store.warranties.find((w) => w.id === req.params.id);
+  if (!warranty) return res.status(404).json({ error: 'Warranty not found' });
+  const service =
+    store.services.find((s) => s.id === warranty.assignedServiceId) || store.services[0];
+  if (!service) return res.status(404).json({ error: 'Assigned service provider not found' });
+
+  // Compute target pre-expiry date (or tomorrow if already close)
+  const exp = new Date(`${warranty.expiryDate}T12:00:00Z`);
+  exp.setUTCDate(exp.getUTCDate() - (warranty.autoAssignDaysBefore || 30));
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const scheduledDate = exp.toISOString().slice(0, 10) > todayIso ? exp.toISOString().slice(0, 10) : '2026-12-29';
+
+  const booking = {
+    id: makeId('book'),
+    serviceId: service.id,
+    businessName: service.businessName,
+    customerName: store.profile.memberName,
+    preferredDate: scheduledDate,
+    timeSlot: '09:00 – 11:00',
+    notes: `[Auto-Assigned Pre-Expiry Warranty Check] ${warranty.itemName} (Model: ${warranty.model}, Serial: ${warranty.serialNumber}) expires ${warranty.expiryDate}.`,
+    status: 'confirmed',
+    createdAt: todayIso,
+  };
+  store.bookings.unshift(booking);
+
+  const waText = `Hi ${service.providerName} (${service.businessName}), Home365AI auto-assigned a pre-expiry warranty inspection for ${warranty.itemName} (Model ${warranty.model}, Serial ${warranty.serialNumber}) at ${store.profile.postcode} before expiry on ${warranty.expiryDate}. Target slot: ${scheduledDate} (09:00–11:00).`;
+  const waLink = buildWaLink(service.whatsapp, waText);
+  const waMsg = {
+    id: makeId('wmsg'),
+    contactName: `${service.providerName} (${service.businessName})`,
+    phone: service.whatsapp,
+    category: 'Warranty Auto-Assign',
+    body: waText,
+    direction: 'outbound',
+    status: 'delivered',
+    channel: 'Auto-Assigned Trader Dispatch',
+    sentAt: new Date().toISOString(),
+    waLink,
+  };
+  store.whatsappMessages.unshift(waMsg);
+
+  warranty.autoAssignStatus = 'assigned';
+  persistStore();
+  res.status(201).json({ warranty, booking, waLink });
+});
+
+app.delete('/api/warranties/:id', (req, res) => {
+  const idx = store.warranties.findIndex((w) => w.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: 'Warranty not found' });
+  store.warranties.splice(idx, 1);
+  persistStore();
+  res.json({ ok: true });
+});
+
+// --- LOCAL SECURITY ALERTS & FINES ---
+app.post('/api/security-alerts', (req, res) => {
+  const { title, category, severity, location, advice } = req.body || {};
+  const cleanTitle = cleanString(title, 120);
+  if (!cleanTitle) return res.status(400).json({ error: 'Alert title is required.' });
+  const alert = {
+    id: makeId('sec'),
+    title: cleanTitle,
+    category: cleanString(category || 'Neighbourhood Crime', 40),
+    severity: ['high', 'advisory', 'resolved'].includes(severity) ? severity : 'advisory',
+    location: cleanString(location || `${store.profile.town}, ${store.profile.postcode}`, 70),
+    reportedBy: store.profile.memberName,
+    verified: false,
+    reportedAt: new Date().toISOString(),
+    confirmations: 1,
+    confirmed: true,
+    advice: cleanString(advice || 'Shared by a local resident for neighbourhood awareness.', 400),
+  };
+  store.securityAlerts.unshift(alert);
+  persistStore();
+  res.status(201).json(alert);
+});
+
+app.post('/api/security-alerts/:id/confirm', (req, res) => {
+  const alert = store.securityAlerts.find((a) => a.id === req.params.id);
+  if (!alert) return res.status(404).json({ error: 'Security alert not found' });
+  alert.confirmed = !alert.confirmed;
+  alert.confirmations = Math.max(0, alert.confirmations + (alert.confirmed ? 1 : -1));
+  persistStore();
+  res.json(alert);
+});
+
+app.post('/api/fines', (req, res) => {
+  const { title, fineType, authority, reference, amountAtRisk, discountedAmount, dueDate, notes } = req.body || {};
+  const cleanTitle = cleanString(title, 120);
+  if (!cleanTitle) return res.status(400).json({ error: 'Fine/Alert title is required.' });
+  const fine = {
+    id: makeId('fine'),
+    title: cleanTitle,
+    fineType: cleanString(fineType || 'Parking / Bus Lane PCN', 50),
+    authority: cleanString(authority || 'Local Council / DVLA', 60),
+    reference: cleanString(reference || 'REF-PENDING', 40),
+    amountAtRisk: Math.max(0, Math.round(Number(amountAtRisk) || 100)),
+    discountedAmount: Math.max(0, Math.round(Number(discountedAmount) || 0)),
+    dueDate: cleanString(dueDate || '2027-01-10', 20),
+    status: 'action_needed',
+    whatsappAlert: true,
+    notes: cleanString(notes || '', 300),
+  };
+  store.fines.unshift(fine);
+  persistStore();
+  res.status(201).json(fine);
+});
+
+app.patch('/api/fines/:id', (req, res) => {
+  const fine = store.fines.find((f) => f.id === req.params.id);
+  if (!fine) return res.status(404).json({ error: 'Fine alert not found' });
+  if (['action_needed', 'upcoming', 'appealing', 'resolved'].includes(req.body?.status)) {
+    fine.status = req.body.status;
+  }
+  if (req.body?.whatsappAlert !== undefined) {
+    fine.whatsappAlert = Boolean(req.body.whatsappAlert);
+  }
+  persistStore();
+  res.json(fine);
+});
+
+app.delete('/api/fines/:id', (req, res) => {
+  const idx = store.fines.findIndex((f) => f.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: 'Fine alert not found' });
+  store.fines.splice(idx, 1);
+  persistStore();
+  res.json({ ok: true });
+});
+
+// --- CALENDAR HOUSE WORKS ---
+app.post('/api/house-works', (req, res) => {
+  const { title, category, dueDate, frequency, assignedTo, estimatedCost } = req.body || {};
+  const cleanTitle = cleanString(title, 110);
+  if (!cleanTitle) return res.status(400).json({ error: 'House work title is required.' });
+  const hw = {
+    id: makeId('hw'),
+    title: cleanTitle,
+    category: cleanString(category || 'Maintenance', 40),
+    dueDate: cleanString(dueDate || '2027-01-10', 20),
+    frequency: cleanString(frequency || 'One-off', 30),
+    assignedTo: cleanString(assignedTo || store.profile.memberName, 60),
+    estimatedCost: Math.max(0, Math.round(Number(estimatedCost) || 0)),
+    completed: false,
+  };
+  store.houseWorks.unshift(hw);
+  persistStore();
+  res.status(201).json(hw);
+});
+
+app.patch('/api/house-works/:id', (req, res) => {
+  const hw = store.houseWorks.find((h) => h.id === req.params.id);
+  if (!hw) return res.status(404).json({ error: 'House work not found' });
+  hw.completed = req.body?.completed !== undefined ? Boolean(req.body.completed) : !hw.completed;
+  persistStore();
+  res.json(hw);
+});
+
 // --- CARS & PROPERTY MARKETPLACE ---
 app.post('/api/listings', (req, res) => {
   const { type, transaction, title, price, location, sellerName, sellerWhatsapp, description, specs } = req.body || {};
@@ -266,10 +977,14 @@ app.post('/api/listings', (req, res) => {
     sellerName: cleanString(sellerName || store.profile.memberName, 60),
     sellerWhatsapp: cleanString(sellerWhatsapp || store.profile.whatsappNumber, 24),
     image: defaultImage,
+    gallery: buildDefaultGallery({ id: 'new', type: listingType, image: defaultImage }),
     postedAt: new Date().toISOString().slice(0, 10),
     saved: false,
     verified: true,
-    description: cleanString(description || 'Well-maintained listing posted directly by a verified Home365AI household.', 500),
+    description: cleanString(
+      description || 'Well-maintained listing posted directly by a verified Home365AI household.',
+      500
+    ),
     specs: specs && typeof specs === 'object' ? specs : {},
     inquiries: 0,
   };
@@ -321,7 +1036,8 @@ app.delete('/api/listings/:id', (req, res) => {
 
 // --- HOME SERVICE MARKETPLACE ---
 app.post('/api/services', (req, res) => {
-  const { businessName, providerName, category, startingPrice, coverage, accreditation, whatsapp, summary } = req.body || {};
+  const { businessName, providerName, category, startingPrice, coverage, accreditation, whatsapp, summary, warrantyPartner } =
+    req.body || {};
   const cleanBusiness = cleanString(businessName, 80);
   if (!cleanBusiness) return res.status(400).json({ error: 'Business name is required.' });
   const price = Math.max(15, Math.round(Number(startingPrice) || 60));
@@ -338,6 +1054,7 @@ app.post('/api/services', (req, res) => {
     coverage: cleanString(coverage || store.profile.town, 80),
     accreditation: cleanString(accreditation || 'Verified Local Pro', 80),
     whatsapp: cleanString(whatsapp || store.profile.whatsappNumber, 24),
+    warrantyPartner: Boolean(warrantyPartner),
     image: '/images/service-plumber.jpg',
     summary: cleanString(summary || 'Trusted local home specialist serving families across the neighbourhood.', 300),
     reviews: [],
@@ -462,7 +1179,6 @@ app.post('/api/whatsapp/send', async (req, res) => {
   let channel = 'Click-to-Chat + Logged';
   let status = 'delivered';
 
-  // Optional live Meta WhatsApp Business Cloud API dispatch if env credentials are configured
   if (process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID) {
     try {
       const apiRes = await fetch(
@@ -510,7 +1226,7 @@ app.post('/api/whatsapp/send', async (req, res) => {
   res.status(201).json(msg);
 });
 
-// --- HOME & CHILD MANAGEMENT + EVENTS ---
+// --- HOME & CHILD MANAGEMENT + POINTS + TRAVEL + EVENTS ---
 app.post('/api/children', (req, res) => {
   const { name, age, school, yearGroup, allergies, emergencyContact, club } = req.body || {};
   const cleanName = cleanString(name, 70);
@@ -522,28 +1238,60 @@ app.post('/api/children', (req, res) => {
     school: cleanString(school || 'Local Primary School', 80),
     yearGroup: cleanString(yearGroup || 'Year 2', 30),
     allergies: cleanString(allergies || 'None recorded', 140),
-    emergencyContact: cleanString(emergencyContact || `${store.profile.memberName} (${store.profile.whatsappNumber})`, 90),
+    emergencyContact: cleanString(
+      emergencyContact || `${store.profile.memberName} (${store.profile.whatsappNumber})`,
+      90
+    ),
     rewardStars: 0,
     clubs: club ? [{ day: 'Wednesday', time: '16:00', activity: cleanString(club, 80) }] : [],
+    achievements: [],
+    redeemedRewards: [],
   };
   store.children.push(child);
   persistStore();
   res.status(201).json(child);
 });
 
-app.post('/api/children/:id/clubs', (req, res) => {
+app.post('/api/children/:id/achievements', (req, res) => {
   const child = store.children.find((c) => c.id === req.params.id);
   if (!child) return res.status(404).json({ error: 'Child profile not found' });
-  const { day, time, activity } = req.body || {};
-  const cleanActivity = cleanString(activity, 90);
-  if (!cleanActivity) return res.status(400).json({ error: 'Activity name is required.' });
-  child.clubs.push({
-    day: cleanString(day || 'Thursday', 20),
-    time: cleanString(time || '16:00', 20),
-    activity: cleanActivity,
-  });
+  const { type, title, points } = req.body || {};
+  const cleanTitle = cleanString(title, 120);
+  const pts = Math.max(1, Math.min(50, Math.round(Number(points) || 5)));
+  if (!cleanTitle) return res.status(400).json({ error: 'Achievement title is required.' });
+  const validType = ['Task', 'Activity', 'Homework', 'School Result'].includes(type) ? type : 'Task';
+  const entry = {
+    id: makeId('ach'),
+    type: validType,
+    title: cleanTitle,
+    points: pts,
+    date: new Date().toISOString().slice(0, 10),
+  };
+  child.achievements = child.achievements || [];
+  child.achievements.unshift(entry);
+  child.rewardStars = (child.rewardStars || 0) + pts;
   persistStore();
   res.status(201).json(child);
+});
+
+app.post('/api/children/:id/redeem', (req, res) => {
+  const child = store.children.find((c) => c.id === req.params.id);
+  if (!child) return res.status(404).json({ error: 'Child profile not found' });
+  const reward = store.childRewards.find((r) => r.id === req.body?.rewardId);
+  if (!reward) return res.status(404).json({ error: 'Reward not found' });
+  if ((child.rewardStars || 0) < reward.cost) {
+    return res.status(400).json({ error: `${child.name} needs ${reward.cost - (child.rewardStars || 0)} more points.` });
+  }
+  child.rewardStars -= reward.cost;
+  child.redeemedRewards = child.redeemedRewards || [];
+  child.redeemedRewards.unshift({
+    id: makeId('red'),
+    title: reward.title,
+    cost: reward.cost,
+    date: new Date().toISOString().slice(0, 10),
+  });
+  persistStore();
+  res.json(child);
 });
 
 app.post('/api/tasks', (req, res) => {
@@ -557,7 +1305,7 @@ app.post('/api/tasks', (req, res) => {
     category: category === 'Child' ? 'Child' : 'Home',
     dueDate: cleanString(dueDate || new Date().toISOString().slice(0, 10), 20),
     completed: false,
-    stars: Math.max(0, Math.min(10, Number(stars) || 0)),
+    stars: Math.max(0, Math.min(25, Number(stars) || 0)),
   };
   store.tasks.unshift(task);
   persistStore();
@@ -620,6 +1368,43 @@ app.post('/api/events/:id/rsvp', (req, res) => {
   if (wasGoing && !willGo) event.attendees = Math.max(0, event.attendees - 1);
   persistStore();
   res.json(event);
+});
+
+// --- FAMILY TRAVEL IDEAS ---
+app.post('/api/travel-ideas', (req, res) => {
+  const { title, destination, region, duration, bestSeason, estimatedBudget, kidAges, travelTime, moneySavingTip } =
+    req.body || {};
+  const cleanTitle = cleanString(title, 110);
+  if (!cleanTitle) return res.status(400).json({ error: 'Travel idea title is required.' });
+  const idea = {
+    id: makeId('trv'),
+    title: cleanTitle,
+    destination: cleanString(destination || 'UK Countryside', 70),
+    region: cleanString(region || 'UK Getaway', 40),
+    duration: cleanString(duration || '3 nights', 30),
+    bestSeason: cleanString(bestSeason || 'Spring / Summer', 40),
+    estimatedBudget: Math.max(50, Math.round(Number(estimatedBudget) || 450)),
+    kidAges: cleanString(kidAges || 'All ages', 30),
+    travelTime: cleanString(travelTime || '2h 30m from London', 60),
+    image: '/images/travel-cornwall.jpg',
+    saved: true,
+    moneySavingTip: cleanString(
+      moneySavingTip || 'Use Family & Friends Railcard and off-peak advance fares.',
+      260
+    ),
+    highlights: ['Family-friendly walks', 'Budget-friendly self-catering'],
+  };
+  store.travelIdeas.unshift(idea);
+  persistStore();
+  res.status(201).json(idea);
+});
+
+app.patch('/api/travel-ideas/:id/save', (req, res) => {
+  const idea = store.travelIdeas.find((t) => t.id === req.params.id);
+  if (!idea) return res.status(404).json({ error: 'Travel idea not found' });
+  idea.saved = !idea.saved;
+  persistStore();
+  res.json(idea);
 });
 
 // --- DISCUSSION BOARD ---
