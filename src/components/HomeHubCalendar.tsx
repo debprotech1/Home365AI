@@ -559,8 +559,8 @@ export function HomeHubCalendar({
         </div>
 
         {/* Selected Day & Month Agenda Panel */}
-        <aside className="dcal-agenda">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <aside className="dcal-agenda" style={{ minWidth: 0, width: '100%' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <div>
               <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink-tertiary)', fontWeight: 700 }}>
                 Selected Day
@@ -588,8 +588,8 @@ export function HomeHubCalendar({
                 const palette = CATEGORY_COLORS[ev.category];
                 return (
                   <div key={ev.id} className="dcal-agenda-card">
-                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0, flex: '1 1 160px' }}>
                         {ev.toggleEndpoint ? (
                           <button
                             type="button"
@@ -603,7 +603,7 @@ export function HomeHubCalendar({
                           <span style={{ width: 9, height: 9, borderRadius: 999, background: palette.dot, marginTop: 6, flexShrink: 0 }} />
                         )}
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 600, fontSize: '0.88rem', textDecoration: ev.completed ? 'line-through' : 'none', opacity: ev.completed ? 0.65 : 1 }}>
+                          <div style={{ fontWeight: 600, fontSize: '0.88rem', textDecoration: ev.completed ? 'line-through' : 'none', opacity: ev.completed ? 0.65 : 1, wordBreak: 'break-word' }}>
                             {ev.title}
                           </div>
                           <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)', marginTop: 2 }}>

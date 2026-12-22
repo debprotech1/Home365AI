@@ -31,6 +31,12 @@ import {
   executeAgentMission,
 } from './data/agentEngine.js';
 import { generateAiContent } from './data/aiContentEngine.js';
+import {
+  createDefaultConsumerRights,
+  createDefaultEmergencyNumbers,
+  createDefaultGovtBenefits,
+  createDefaultLatestUpdates,
+} from './data/benefitsRightsSeed.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -289,6 +295,22 @@ function hydrateAndMigrate(rawStore) {
   }
   if (!Array.isArray(parsed.payments) || parsed.payments.length === 0) {
     parsed.payments = createDefaultPayments();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.emergencyNumbers) || parsed.emergencyNumbers.length === 0) {
+    parsed.emergencyNumbers = createDefaultEmergencyNumbers();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.govtBenefits) || parsed.govtBenefits.length === 0) {
+    parsed.govtBenefits = createDefaultGovtBenefits();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.latestUpdates) || parsed.latestUpdates.length === 0) {
+    parsed.latestUpdates = createDefaultLatestUpdates();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.consumerRights) || parsed.consumerRights.length === 0) {
+    parsed.consumerRights = createDefaultConsumerRights();
     dirty = true;
   }
 
@@ -681,6 +703,36 @@ function buildSitemapEntries(baseUrl) {
       section: 'community',
     });
   }
+  for (const b of store.govtBenefits || []) {
+    if (!b.slug) continue;
+    entries.push({
+      loc: `${baseUrl}/benefits/${encodeURIComponent(b.slug)}`,
+      lastmod: b.updatedAt || today,
+      changefreq: 'weekly',
+      priority: '0.88',
+      section: 'benefits',
+    });
+  }
+  for (const u of store.latestUpdates || []) {
+    if (!u.slug) continue;
+    entries.push({
+      loc: `${baseUrl}/updates/${encodeURIComponent(u.slug)}`,
+      lastmod: u.effectiveDate || today,
+      changefreq: 'daily',
+      priority: '0.86',
+      section: 'updates',
+    });
+  }
+  for (const r of store.consumerRights || []) {
+    if (!r.slug) continue;
+    entries.push({
+      loc: `${baseUrl}/rights/${encodeURIComponent(r.slug)}`,
+      lastmod: today,
+      changefreq: 'monthly',
+      priority: '0.87',
+      section: 'rights',
+    });
+  }
   return entries;
 }
 
@@ -695,7 +747,7 @@ function getSitemapSummary(baseUrl) {
     sitemapUrl: `${baseUrl}/sitemap.xml`,
     robotsUrl: `${baseUrl}/robots.txt`,
     bySection,
-    recentUrls: entries.slice(0, 18).map((e) => ({
+    recentUrls: entries.slice(0, 22).map((e) => ({
       path: e.loc.replace(baseUrl, '') || '/',
       loc: e.loc,
       section: e.section,
@@ -744,6 +796,9 @@ app.get('/robots.txt', (req, res) => {
       'Allow: /',
       'Allow: /guides/',
       'Allow: /areas/',
+      'Allow: /benefits/',
+      'Allow: /updates/',
+      'Allow: /rights/',
       'Allow: /marketplace/',
       'Allow: /traders/',
       'Allow: /deals/',
@@ -1005,6 +1060,162 @@ app.get('/community/:slug', (req, res, next) => {
       url: canonical,
     },
     noscriptHtml: `<h1>${escapeHtml(post.title)}</h1><p>${escapeHtml(post.body)}</p>`,
+  });
+});
+
+app.get('/benefits/:slug', (req, res, next) => {
+  const ben = (store.govtBenefits || []).find((b) => b.slug === req.params.slug);
+  if (!ben) return next();
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const canonical = `${baseUrl}/benefits/${encodeURIComponent(ben.slug)}`;
+  return renderSeoPage(res, next, {
+    title: `${ben.title} — UK Govt. Benefit Guide`,
+    description: ben.eligibilitySummary,
+    canonical,
+    ogType: 'article',
+    placename: 'United Kingdom',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'GovernmentService',
+      name: ben.title,
+      serviceOperator: { '@type': 'GovernmentOrganization', name: ben.department },
+      areaServed: { '@type': 'Country', name: 'United Kingdom' },
+      description: ben.eligibilitySummary,
+      url: canonical,
+    },
+    noscriptHtml: `<h1>${escapeHtml(ben.title)}</h1><p>${escapeHtml(ben.eligibilitySummary)}</p><p>${escapeHtml(ben.howToClaim)}</p>`,
+  });
+});
+
+app.get('/updates/:slug', (req, res, next) => {
+  const upd = (store.latestUpdates || []).find((u) => u.slug === req.params.slug);
+  if (!upd) return next();
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const canonical = `${baseUrl}/updates/${encodeURIComponent(upd.slug)}`;
+  return renderSeoPage(res, next, {
+    title: `${upd.title} (${upd.source})`,
+    description: upd.summary,
+    canonical,
+    ogType: 'article',
+    placename: 'United Kingdom',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'NewsArticle',
+      headline: upd.title,
+      datePublished: upd.effectiveDate,
+      description: upd.summary,
+      author: { '@type': 'Organization', name: upd.source },
+      url: canonical,
+    },
+    noscriptHtml: `<h1>${escapeHtml(upd.title)}</h1><p>${escapeHtml(upd.summary)}</p><p>${escapeHtml(upd.whatToDo)}</p>`,
+  });
+});
+
+app.get('/rights/:slug', (req, res, next) => {
+  const right = (store.consumerRights || []).find((r) => r.slug === req.params.slug);
+  if (!right) return next();
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const canonical = `${baseUrl}/rights/${encodeURIComponent(right.slug)}`;
+  return renderSeoPage(res, next, {
+    title: `${right.title} — UK Consumer Rights`,
+    description: right.summary,
+    canonical,
+    ogType: 'article',
+    placename: 'United Kingdom',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: right.title,
+      description: right.summary,
+      about: right.lawReference,
+      url: canonical,
+    },
+    noscriptHtml: `<h1>${escapeHtml(right.title)}</h1><p>${escapeHtml(right.lawReference)} — ${escapeHtml(right.summary)}</p>`,
+  });
+});
+
+// --- GOVT. BENEFITS, LATEST UPDATES & UK CONSUMER RIGHTS APIs ---
+app.patch('/api/govt-benefits/:id', (req, res) => {
+  const ben = (store.govtBenefits || []).find((b) => b.id === req.params.id);
+  if (!ben) return res.status(404).json({ error: 'Benefit scheme not found.' });
+  const status = req.body?.claimStatus;
+  if (['eligible', 'claimed', 'not_applicable'].includes(status)) {
+    ben.claimStatus = status;
+    persistStore();
+  }
+  res.json(ben);
+});
+
+app.post('/api/latest-updates', (req, res) => {
+  const { title, category, urgency, effectiveDate, source, summary, whatToDo } = req.body || {};
+  const cleanTitle = cleanString(title, 140);
+  if (!cleanTitle) return res.status(400).json({ error: 'Update headline is required.' });
+  const slug = makeUniqueSlug(store.latestUpdates, cleanTitle, 'update');
+  const item = {
+    id: makeId('upd'),
+    slug,
+    title: cleanTitle,
+    category: cleanString(category || 'Energy & Bills', 40),
+    urgency: ['action_needed', 'new_rule', 'money_saver'].includes(urgency) ? urgency : 'new_rule',
+    effectiveDate: cleanString(effectiveDate || new Date().toISOString().slice(0, 10), 20),
+    source: cleanString(source || 'GOV.UK / Home365AI Editorial', 60),
+    summary: cleanString(summary || 'Key UK household regulatory update.', 450),
+    whatToDo: cleanString(whatToDo || 'Review your household bills and calendar reminders.', 320),
+    read: false,
+  };
+  store.latestUpdates.unshift(item);
+  persistStore();
+  res.status(201).json({ item, dedicatedPath: `/updates/${slug}` });
+});
+
+app.patch('/api/latest-updates/:id', (req, res) => {
+  const upd = (store.latestUpdates || []).find((u) => u.id === req.params.id);
+  if (!upd) return res.status(404).json({ error: 'Update not found.' });
+  upd.read = req.body?.read !== undefined ? Boolean(req.body.read) : !upd.read;
+  persistStore();
+  res.json(upd);
+});
+
+app.post('/api/consumer-rights/draft-claim', (req, res) => {
+  const { rightId, companyName, amount, reference, issueDetails } = req.body || {};
+  const right = (store.consumerRights || []).find((r) => r.id === rightId) || (store.consumerRights || [])[0];
+  if (!right) return res.status(404).json({ error: 'Consumer right not found.' });
+  const cleanCompany = cleanString(companyName || 'the Provider / Retailer', 80);
+  const cleanRef = cleanString(reference || 'N/A', 40);
+  const cleanAmount = Number(amount) > 0 ? `£${Number(amount).toFixed(2)}` : 'the disputed amount';
+  const cleanIssue = cleanString(issueDetails || 'The product/service did not meet statutory UK standards.', 500);
+  const today = new Date().toISOString().slice(0, 10);
+
+  const letter = [
+    `Date: ${today}`,
+    `To: Customer Resolutions Team, ${cleanCompany}`,
+    `From: ${store.profile.memberName} (${store.profile.postcode})`,
+    `Order / Account Reference: ${cleanRef}`,
+    ``,
+    `Subject: Formal Statutory Notice under ${right.lawReference}`,
+    ``,
+    `Dear ${cleanCompany},`,
+    ``,
+    `I am writing to formally raise a dispute regarding ${cleanAmount} (Reference: ${cleanRef}).`,
+    ``,
+    `Issue Summary: ${cleanIssue}`,
+    ``,
+    `Under ${right.lawReference}, I am exercising my UK statutory rights (${right.deadlineWindow}). Specifically: ${right.keyRights[0]}`,
+    ``,
+    `Please confirm in writing within 14 days how you will resolve this via a full refund, repair, or statutory compensation. If we cannot resolve this amicably, I will escalate the case to ${right.escalationBody}.`,
+    ``,
+    `Kind regards,`,
+    `${store.profile.memberName}`,
+    `${store.profile.town}, ${store.profile.postcode}`,
+  ].join('\n');
+
+  const waLink = buildWaLink('', letter);
+  res.json({
+    rightTitle: right.title,
+    lawReference: right.lawReference,
+    escalationBody: right.escalationBody,
+    letter,
+    waLink,
   });
 });
 

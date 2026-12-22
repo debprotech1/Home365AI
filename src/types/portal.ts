@@ -524,6 +524,58 @@ export interface StripeGatewayInfo {
   mode: string;
 }
 
+export interface EmergencyNumber {
+  id: string;
+  number: string;
+  dialHref: string;
+  shortLabel: string;
+  title: string;
+  category: string;
+  priority: 'critical' | 'urgent' | 'standard';
+  whenToCall: string;
+}
+
+export interface GovtBenefit {
+  id: string;
+  slug: string;
+  title: string;
+  department: string;
+  category: string;
+  audience: 'all' | 'homeowner' | 'tenant' | 'family';
+  estimatedYearlyValue: number;
+  incomeCapNote: string;
+  eligibilitySummary: string;
+  howToClaim: string;
+  officialUrl: string;
+  claimStatus: 'eligible' | 'claimed' | 'not_applicable';
+  updatedAt: string;
+}
+
+export interface LatestUpdate {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  urgency: 'action_needed' | 'new_rule' | 'money_saver';
+  effectiveDate: string;
+  source: string;
+  summary: string;
+  whatToDo: string;
+  read: boolean;
+}
+
+export interface ConsumerRight {
+  id: string;
+  slug: string;
+  title: string;
+  lawReference: string;
+  category: string;
+  deadlineWindow: string;
+  summary: string;
+  keyRights: string[];
+  escalationBody: string;
+}
+
 export interface PortalData {
   currentUser: AuthUser | null;
   profile: HouseholdProfile;
@@ -531,6 +583,10 @@ export interface PortalData {
   stripeGateway: StripeGatewayInfo;
   seoSummary?: SeoSitemapSummary;
   geoAreas?: GeoArea[];
+  emergencyNumbers?: EmergencyNumber[];
+  govtBenefits?: GovtBenefit[];
+  latestUpdates?: LatestUpdate[];
+  consumerRights?: ConsumerRight[];
   payments: PaymentRecord[];
   membershipPlans: MembershipPlan[];
   bills: Bill[];
@@ -570,6 +626,7 @@ export type PortalTab =
   | 'agent'
   | 'admin'
   | 'money'
+  | 'benefits'
   | 'home_ops'
   | 'market'
   | 'family'

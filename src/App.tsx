@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
+  AlertTriangle,
   BookOpen,
   Bot,
   CalendarClock,
@@ -8,6 +9,7 @@ import {
   Crown,
   Gift,
   Home,
+  Landmark,
   LayoutGrid,
   LogIn,
   LogOut,
@@ -16,6 +18,7 @@ import {
   Menu,
   MessageCircle,
   MessagesSquare,
+  Phone,
   PiggyBank,
   Settings,
   ShieldAlert,
@@ -33,6 +36,7 @@ import { AgentStudioSection } from './components/AgentStudioSection';
 import { AgentDrawer } from './components/AgentDrawer';
 import { AdminStudioSection } from './components/AdminStudioSection';
 import { BillsSavingsSection } from './components/BillsSavingsSection';
+import { RightsBenefitsSection } from './components/RightsBenefitsSection';
 import { CalendarWarrantiesSection } from './components/CalendarWarrantiesSection';
 import { AlertsFinesSection } from './components/AlertsFinesSection';
 import { MarketplaceSection } from './components/MarketplaceSection';
@@ -46,6 +50,7 @@ import { DiscussionSection } from './components/DiscussionSection';
 import { NeighboursSection } from './components/NeighboursSection';
 import { AuthModal } from './components/AuthModal';
 import { InviteFriendsModal } from './components/InviteFriendsModal';
+import { EmergencyNumbersModal } from './components/EmergencyNumbersModal';
 import { StripeCheckoutModal, type StripeCheckoutIntent } from './components/StripeCheckoutModal';
 import type { FrontendConfig, PortalData, PortalTab, UserType } from './types/portal';
 
@@ -75,32 +80,47 @@ const THEME_PRESETS: Record<
   emerald: { brand: '#0b6b4f', hover: '#08523d', soft: '#e4f5ef', ink: '#08523d' },
 };
 
-function getInitialRoute(): { hub: HubId; sub: string; guideSlug: string | null; areaSlug: string | null } {
+function getInitialRoute(): {
+  hub: HubId;
+  sub: string;
+  guideSlug: string | null;
+  areaSlug: string | null;
+  benefitsSub: 'benefits' | 'updates' | 'rights';
+} {
   const path = window.location.pathname || '/';
   if (path.startsWith('/guides/')) {
     const slug = decodeURIComponent(path.replace(/^\/guides\//, '').replace(/\/$/, ''));
-    return { hub: 'community', sub: 'content', guideSlug: slug || null, areaSlug: null };
+    return { hub: 'community', sub: 'content', guideSlug: slug || null, areaSlug: null, benefitsSub: 'benefits' };
   }
   if (path.startsWith('/areas/')) {
     const slug = decodeURIComponent(path.replace(/^\/areas\//, '').replace(/\/$/, ''));
-    return { hub: 'overview', sub: 'overview', guideSlug: null, areaSlug: slug || null };
+    return { hub: 'overview', sub: 'overview', guideSlug: null, areaSlug: slug || null, benefitsSub: 'benefits' };
+  }
+  if (path.startsWith('/benefits/')) {
+    return { hub: 'money', sub: 'benefits', guideSlug: null, areaSlug: null, benefitsSub: 'benefits' };
+  }
+  if (path.startsWith('/updates/')) {
+    return { hub: 'money', sub: 'benefits', guideSlug: null, areaSlug: null, benefitsSub: 'updates' };
+  }
+  if (path.startsWith('/rights/')) {
+    return { hub: 'money', sub: 'benefits', guideSlug: null, areaSlug: null, benefitsSub: 'rights' };
   }
   if (path.startsWith('/marketplace/')) {
-    return { hub: 'market', sub: 'marketplace', guideSlug: null, areaSlug: null };
+    return { hub: 'market', sub: 'marketplace', guideSlug: null, areaSlug: null, benefitsSub: 'benefits' };
   }
   if (path.startsWith('/traders/')) {
-    return { hub: 'market', sub: 'services', guideSlug: null, areaSlug: null };
+    return { hub: 'market', sub: 'services', guideSlug: null, areaSlug: null, benefitsSub: 'benefits' };
   }
   if (path.startsWith('/deals/')) {
-    return { hub: 'money', sub: 'deals', guideSlug: null, areaSlug: null };
+    return { hub: 'money', sub: 'deals', guideSlug: null, areaSlug: null, benefitsSub: 'benefits' };
   }
   if (path.startsWith('/events/') || path.startsWith('/travel/')) {
-    return { hub: 'family', sub: 'family', guideSlug: null, areaSlug: null };
+    return { hub: 'family', sub: 'family', guideSlug: null, areaSlug: null, benefitsSub: 'benefits' };
   }
   if (path.startsWith('/community/')) {
-    return { hub: 'community', sub: 'discussions', guideSlug: null, areaSlug: null };
+    return { hub: 'community', sub: 'discussions', guideSlug: null, areaSlug: null, benefitsSub: 'benefits' };
   }
-  return { hub: 'overview', sub: 'overview', guideSlug: null, areaSlug: null };
+  return { hub: 'overview', sub: 'overview', guideSlug: null, areaSlug: null, benefitsSub: 'benefits' };
 }
 
 export default function App() {
@@ -108,9 +128,14 @@ export default function App() {
   const [data, setData] = useState<PortalData | null>(null);
   const [activeHub, setActiveHub] = useState<HubId>(initialRoute.hub);
   const [homeSub, setHomeSub] = useState<'overview' | 'agent'>('overview');
-  const [moneySub, setMoneySub] = useState<'bills' | 'deals' | 'membership'>(
-    initialRoute.sub === 'deals' ? 'deals' : 'bills'
+  const [moneySub, setMoneySub] = useState<'bills' | 'benefits' | 'deals' | 'membership'>(
+    initialRoute.sub === 'deals'
+      ? 'deals'
+      : initialRoute.sub === 'benefits'
+      ? 'benefits'
+      : 'bills'
   );
+  const [benefitsInitialSub] = useState<'benefits' | 'updates' | 'rights'>(initialRoute.benefitsSub);
   const [opsSub, setOpsSub] = useState<'calendar' | 'alerts'>('calendar');
   const [marketSub, setMarketSub] = useState<'marketplace' | 'services'>(
     initialRoute.sub === 'services' ? 'services' : 'marketplace'
@@ -130,6 +155,7 @@ export default function App() {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showAgentDrawer, setShowAgentDrawer] = useState(false);
+  const [showEmergencyModal, setShowEmergencyModal] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | null>(null);
   const [checkoutIntent, setCheckoutIntent] = useState<StripeCheckoutIntent | null>(null);
 
@@ -250,6 +276,9 @@ export default function App() {
     } else if (target === 'money' || target === 'bills') {
       setActiveHub('money');
       setMoneySub('bills');
+    } else if (target === 'benefits') {
+      setActiveHub('money');
+      setMoneySub('benefits');
     } else if (target === 'deals') {
       setActiveHub('money');
       setMoneySub('deals');
@@ -328,7 +357,8 @@ export default function App() {
   const isAdmin = data.currentUser?.userType === 'admin';
   const incomingNeighbours = (data.neighbours || []).filter((n) => n.connectionStatus === 'incoming').length;
   const openFines = (data.fines || []).filter((f) => f.status !== 'resolved').length;
-  const activeRole: UserType = data.profile.userType || data.profile.residencyType || 'homeowner';
+  const unreadUpdates = (data.latestUpdates || []).filter((u) => !u.read).length;
+  const activeRole: UserType = data.profile.userType || data.profile.residencyType || 'member';
 
   const primaryNav: {
     id: HubId;
@@ -341,16 +371,16 @@ export default function App() {
     {
       id: 'overview',
       label: 'Home Hub',
-      subtitle: 'Overview & AI agent',
+      subtitle: 'Overview, Calendar & AI',
       icon: LayoutGrid,
       visible: true,
     },
     {
       id: 'money',
-      label: 'Bills, Savings & Deals',
-      subtitle: 'Savings, vouchers & Stripe plans',
+      label: 'Bills, Benefits & Rights',
+      subtitle: 'Savings, Govt. grants & law',
       icon: PiggyBank,
-      badge: (data.deals || []).length,
+      badge: unreadUpdates > 0 ? `${unreadUpdates} new` : (data.govtBenefits || []).length,
       visible: enabledMods.money !== false,
     },
     {
@@ -481,6 +511,32 @@ export default function App() {
       </aside>
 
       <div className="main-area">
+        {/* Sticky UK Emergency Numbers Top Strip (Mobile View) */}
+        <div id="mobile-emergency-bar" className="mobile-emergency-bar" role="region" aria-label="UK Emergency Numbers">
+          <div className="mobile-emergency-pills">
+            <a id="mob-emg-999" href="tel:999" className="emg-pill emg-critical">
+              <Phone size={12} /> 999 Emergency
+            </a>
+            <a id="mob-emg-111" href="tel:111" className="emg-pill">
+              <Phone size={12} /> 111 NHS
+            </a>
+            <a id="mob-emg-gas" href="tel:0800111999" className="emg-pill">
+              Gas 0800 111 999
+            </a>
+            <a id="mob-emg-105" href="tel:105" className="emg-pill">
+              105 Power
+            </a>
+            <button
+              id="mob-emg-all-btn"
+              type="button"
+              className="emg-pill emg-more"
+              onClick={() => setShowEmergencyModal(true)}
+            >
+              <AlertTriangle size={12} /> All UK
+            </button>
+          </div>
+        </div>
+
         <header className="topbar">
           <div className="topbar-left">
             <button
@@ -490,6 +546,7 @@ export default function App() {
             >
               <Menu size={19} />
             </button>
+            <div className="topbar-brand-mobile">{cfg?.siteName || 'Home365AI'}</div>
             <div className="topbar-location">
               <MapPin size={15} color="var(--brand)" />
               <span>
@@ -499,24 +556,32 @@ export default function App() {
             </div>
           </div>
           <div className="topbar-actions">
+            <button
+              id="topbar-emergency-btn"
+              className="btn btn-sm topbar-desktop-only"
+              style={{ background: 'var(--danger-soft)', color: 'var(--danger)', borderColor: 'rgba(184, 59, 59, 0.25)' }}
+              onClick={() => setShowEmergencyModal(true)}
+            >
+              <Phone size={13} /> 999 / Emergency
+            </button>
             {enabledMods.aiAgent !== false && (
               <button id="topbar-agent-btn" className="btn btn-primary btn-sm" onClick={() => setShowAgentDrawer(true)}>
-                <Bot size={14} /> AI Agent
+                <Bot size={14} /> <span className="hide-xs">AI Agent</span>
               </button>
             )}
-            <button id="topbar-invite-btn" className="btn btn-whatsapp-soft btn-sm" onClick={() => setShowInviteModal(true)}>
+            <button id="topbar-invite-btn" className="btn btn-whatsapp-soft btn-sm topbar-desktop-only" onClick={() => setShowInviteModal(true)}>
               <UserPlus size={14} /> Invite Friends
             </button>
             {isAdmin && (
               <button id="topbar-admin-btn" className="btn btn-secondary btn-sm" onClick={() => navigateTo('admin')}>
-                <ShieldCheck size={14} color="var(--brand)" /> Admin Studio
+                <ShieldCheck size={14} color="var(--brand)" /> <span className="hide-xs">Admin Studio</span>
               </button>
             )}
             {data.currentUser ? (
               <>
-                <span className="badge badge-brand">{data.currentUser.name}</span>
+                <span className="badge badge-brand topbar-desktop-only">{data.currentUser.name}</span>
                 <button id="logout-btn" className="btn btn-secondary btn-sm" onClick={handleLogout}>
-                  <LogOut size={14} /> Sign Out
+                  <LogOut size={14} /> <span className="hide-xs">Sign Out</span>
                 </button>
               </>
             ) : (
@@ -524,7 +589,7 @@ export default function App() {
                 <button id="open-login-btn" className="btn btn-secondary btn-sm" onClick={() => setAuthModalMode('login')}>
                   <LogIn size={14} /> Sign In
                 </button>
-                <button id="open-register-btn" className="btn btn-secondary btn-sm" onClick={() => setAuthModalMode('register')}>
+                <button id="open-register-btn" className="btn btn-secondary btn-sm topbar-desktop-only" onClick={() => setAuthModalMode('register')}>
                   <UserPlus size={14} /> Register
                 </button>
               </>
@@ -535,6 +600,7 @@ export default function App() {
         {cfg?.announcementEnabled && cfg?.announcementText && (
           <div
             id="portal-announcement-bar"
+            className="announcement-bar"
             style={{
               background: 'var(--brand-soft)',
               borderBottom: '1px solid rgba(14, 90, 76, 0.18)',
@@ -549,7 +615,7 @@ export default function App() {
             }}
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 500 }}>
-              <Megaphone size={15} /> {cfg.announcementText}
+              <Megaphone size={15} style={{ flexShrink: 0 }} /> {cfg.announcementText}
             </span>
             {cfg.announcementCtaLabel && (
               <button
@@ -649,7 +715,7 @@ export default function App() {
 
           {activeHub === 'money' && (
             <>
-              <div className="segmented" role="tablist" aria-label="Money & Savings sections" style={{ width: 'fit-content' }}>
+              <div className="segmented" role="tablist" aria-label="Money, Benefits and Rights sections" style={{ width: 'fit-content' }}>
                 <button
                   id="sub-money-bills"
                   role="tab"
@@ -658,7 +724,17 @@ export default function App() {
                   onClick={() => setMoneySub('bills')}
                 >
                   <PiggyBank size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-                  Bills &amp; Money Savings
+                  Bills &amp; Savings
+                </button>
+                <button
+                  id="sub-money-benefits"
+                  role="tab"
+                  aria-selected={moneySub === 'benefits'}
+                  className={`seg-btn ${moneySub === 'benefits' ? 'active' : ''}`}
+                  onClick={() => setMoneySub('benefits')}
+                >
+                  <Landmark size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+                  Govt. Benefits &amp; Rights {unreadUpdates > 0 ? `(${unreadUpdates} new)` : ''}
                 </button>
                 <button
                   id="sub-money-deals"
@@ -668,7 +744,7 @@ export default function App() {
                   onClick={() => setMoneySub('deals')}
                 >
                   <Tag size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-                  Deals &amp; Vouchers ({(data.deals || []).length})
+                  Deals ({(data.deals || []).length})
                 </button>
                 <button
                   id="sub-money-membership"
@@ -678,7 +754,7 @@ export default function App() {
                   onClick={() => setMoneySub('membership')}
                 >
                   <Crown size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-                  Membership &amp; Stripe ({tierLabel})
+                  Membership ({tierLabel})
                 </button>
               </div>
 
@@ -689,6 +765,17 @@ export default function App() {
                   goals={data.savingsGoals}
                   tips={data.savingsTips}
                   savingAreas={data.savingAreas || []}
+                  onRefresh={loadPortal}
+                  onToast={(m) => showToast(m)}
+                />
+              )}
+              {moneySub === 'benefits' && (
+                <RightsBenefitsSection
+                  profile={data.profile}
+                  benefits={data.govtBenefits || []}
+                  updates={data.latestUpdates || []}
+                  rights={data.consumerRights || []}
+                  initialSubTab={benefitsInitialSub}
                   onRefresh={loadPortal}
                   onToast={(m) => showToast(m)}
                 />
@@ -1029,6 +1116,58 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {showEmergencyModal && (
+        <EmergencyNumbersModal
+          numbers={data.emergencyNumbers || []}
+          profile={data.profile}
+          onClose={() => setShowEmergencyModal(false)}
+        />
+      )}
+
+      {/* Thumb-friendly Fixed Bottom Navigation Bar for Mobile View */}
+      <nav id="mobile-bottom-nav" className="mobile-bottom-nav" aria-label="Mobile quick navigation">
+        <button
+          type="button"
+          className={`mob-nav-btn ${activeHub === 'overview' ? 'active' : ''}`}
+          onClick={() => navigateTo('overview')}
+        >
+          <LayoutGrid size={19} />
+          <span>Home</span>
+        </button>
+        <button
+          type="button"
+          className={`mob-nav-btn ${activeHub === 'money' ? 'active' : ''}`}
+          onClick={() => navigateTo('benefits')}
+        >
+          <Landmark size={19} />
+          <span>Benefits</span>
+        </button>
+        <button
+          type="button"
+          className={`mob-nav-btn ${activeHub === 'home_ops' ? 'active' : ''}`}
+          onClick={() => navigateTo('calendar')}
+        >
+          <CalendarClock size={19} />
+          <span>Calendar</span>
+        </button>
+        <button
+          type="button"
+          className={`mob-nav-btn ${activeHub === 'market' ? 'active' : ''}`}
+          onClick={() => navigateTo('marketplace')}
+        >
+          <Store size={19} />
+          <span>Market</span>
+        </button>
+        <button
+          type="button"
+          className={`mob-nav-btn ${sidebarOpen ? 'active' : ''}`}
+          onClick={() => setSidebarOpen((o) => !o)}
+        >
+          <Menu size={19} />
+          <span>More</span>
+        </button>
+      </nav>
 
       {toast && (
         <div className="toast-banner" role="status" aria-live="polite">

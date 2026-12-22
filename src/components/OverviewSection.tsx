@@ -88,6 +88,9 @@ export function OverviewSection({
               <PiggyBank size={16} />
               {formatGBP(potentialSavings)} Savings
             </button>
+            <button id="overview-go-benefits" className="btn btn-secondary" onClick={() => onNavigate('benefits')}>
+              Govt. Benefits &amp; Rights
+            </button>
             <button id="overview-go-neighbours" className="btn btn-secondary" onClick={() => onNavigate('neighbours')}>
               People Next Door {incomingNeighbourInvites > 0 ? `(${incomingNeighbourInvites} invites)` : ''}
             </button>

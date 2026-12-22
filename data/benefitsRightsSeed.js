@@ -1,0 +1,397 @@
+export function createDefaultEmergencyNumbers() {
+  return [
+    {
+      id: 'emg-999',
+      number: '999',
+      dialHref: 'tel:999',
+      shortLabel: '999 Emergency',
+      title: 'Police, Fire & Ambulance (Emergency)',
+      category: 'Life-Threatening',
+      priority: 'critical',
+      whenToCall: 'Immediate danger to life, crime in progress, fire, or serious medical emergency. (112 also works across UK & EU.)',
+    },
+    {
+      id: 'emg-111',
+      number: '111',
+      dialHref: 'tel:111',
+      shortLabel: '111 NHS',
+      title: 'NHS 111 Urgent Medical Help',
+      category: 'Medical',
+      priority: 'urgent',
+      whenToCall: 'Urgent medical advice 24/7 when it is not a 999 emergency, out-of-hours GP, urgent dental, or mental health crisis (option 2).',
+    },
+    {
+      id: 'emg-gas',
+      number: '0800 111 999',
+      dialHref: 'tel:0800111999',
+      shortLabel: 'Gas 0800 111 999',
+      title: 'National Gas Emergency Service',
+      category: 'Home Utility',
+      priority: 'urgent',
+      whenToCall: 'If you smell gas or suspect carbon monoxide. Open windows, turn off the meter valve, do not use switches, and call immediately.',
+    },
+    {
+      id: 'emg-105',
+      number: '105',
+      dialHref: 'tel:105',
+      shortLabel: '105 Power Cut',
+      title: 'UK Power Cut Emergency Helpline',
+      category: 'Home Utility',
+      priority: 'urgent',
+      whenToCall: 'Free 24/7 number to report a power cut, damaged power cables, or get priority support during blackouts.',
+    },
+    {
+      id: 'emg-101',
+      number: '101',
+      dialHref: 'tel:101',
+      shortLabel: '101 Police',
+      title: 'Police Non-Emergency',
+      category: 'Safety',
+      priority: 'standard',
+      whenToCall: 'Report theft after the event, suspicious neighbourhood activity, damaged property, or local policing advice.',
+    },
+    {
+      id: 'emg-water',
+      number: '0800 316 9800',
+      dialHref: 'tel:08003169800',
+      shortLabel: 'Water Leak',
+      title: 'Water Supply & Burst Pipe Emergency (Thames / Local)',
+      category: 'Home Utility',
+      priority: 'standard',
+      whenToCall: 'Burst mains pipe, no water supply, or sewage flooding in your street or home.',
+    },
+    {
+      id: 'emg-ca',
+      number: '0808 223 1133',
+      dialHref: 'tel:08082231133',
+      shortLabel: 'Consumer Help',
+      title: 'Citizens Advice Consumer Helpline',
+      category: 'Consumer Rights',
+      priority: 'standard',
+      whenToCall: 'Free guidance on trader disputes, faulty goods, rogue builders, energy complaints, and Trading Standards referrals.',
+    },
+  ];
+}
+
+export function createDefaultGovtBenefits() {
+  return [
+    {
+      id: 'ben-child',
+      slug: 'uk-child-benefit-claim-guide',
+      title: 'UK Child Benefit (HMRC)',
+      department: 'HM Revenue & Customs (GOV.UK)',
+      category: 'Families & Children',
+      audience: 'family',
+      estimatedYearlyValue: 2251,
+      incomeCapNote: 'Full payment up to £60,000 individual income (tapers £60k–£80k)',
+      eligibilitySummary:
+        'Available for anyone responsible for a child under 16 (or under 20 in approved education). Pays £26.05/week for the eldest child and £17.25/week per additional child — plus protects State Pension National Insurance credits.',
+      howToClaim: 'Claim online via the HMRC app or GOV.UK Child Benefit portal within 3 months of birth/eligibility.',
+      officialUrl: 'https://www.gov.uk/child-benefit',
+      claimStatus: 'claimed',
+      updatedAt: '2026-12-20',
+    },
+    {
+      id: 'ben-tfc',
+      slug: 'uk-tax-free-childcare-2000-top-up',
+      title: 'Tax-Free Childcare (20% Govt. Top-Up)',
+      department: 'GOV.UK Childcare Choices',
+      category: 'Families & Children',
+      audience: 'family',
+      estimatedYearlyValue: 2000,
+      incomeCapNote: 'Working parents earning under £100,000 each; child aged 0–11 (or 16 if disabled)',
+      eligibilitySummary:
+        'For every £8 you pay into your GOV.UK childcare account, the government adds £2 — worth up to £2,000 per child per year (£4,000 for disabled children) toward nurseries, childminders, after-school & holiday clubs.',
+      howToClaim: 'Open a Childcare Account on GOV.UK and reconfirm eligibility every 3 months.',
+      officialUrl: 'https://www.gov.uk/tax-free-childcare',
+      claimStatus: 'eligible',
+      updatedAt: '2026-12-20',
+    },
+    {
+      id: 'ben-30hrs',
+      slug: '30-hours-funded-childcare-working-parents',
+      title: '30 Hours Funded Childcare (Working Parents)',
+      department: 'Department for Education',
+      category: 'Families & Children',
+      audience: 'family',
+      estimatedYearlyValue: 6500,
+      incomeCapNote: 'Working parents of children from 9 months to 4 years old',
+      eligibilitySummary:
+        'Eligible working families in England can claim up to 30 hours/week of funded childcare across 38 weeks (or stretched year-round) from 9 months old until school Reception.',
+      howToClaim: 'Apply on GOV.UK Childcare Choices before the term cut-off (31 Dec, 31 Mar, 31 Aug) to get your 11-digit nursery code.',
+      officialUrl: 'https://www.childcarechoices.gov.uk/',
+      claimStatus: 'eligible',
+      updatedAt: '2026-12-21',
+    },
+    {
+      id: 'ben-ctax',
+      slug: 'council-tax-discount-band-reduction-support',
+      title: 'Council Tax Discounts, Band Challenge & Reduction',
+      department: 'Local Council / VOA',
+      category: 'Housing & Bills',
+      audience: 'all',
+      estimatedYearlyValue: 580,
+      incomeCapNote: 'Single adults (25% off), students, low-income households & over-banded homes',
+      eligibilitySummary:
+        'Single adult occupiers receive an automatic 25% discount. Low-income homeowners and tenants can claim Council Tax Reduction, and properties in the wrong VOA band can claim backdated refunds.',
+      howToClaim: 'Apply directly through your local borough council portal or check your band on GOV.UK VOA.',
+      officialUrl: 'https://www.gov.uk/apply-for-council-tax-discount',
+      claimStatus: 'eligible',
+      updatedAt: '2026-12-19',
+    },
+    {
+      id: 'ben-bus',
+      slug: 'boiler-upgrade-scheme-7500-heat-pump-grant',
+      title: 'Boiler Upgrade Scheme (£7,500 Heat Pump Grant)',
+      department: 'Ofgem / DESNZ',
+      category: 'Energy & Home Grants',
+      audience: 'homeowner',
+      estimatedYearlyValue: 7500,
+      incomeCapNote: 'Homeowners in England & Wales with a valid EPC (no loft/cavity condition)',
+      eligibilitySummary:
+        'Upfront £7,500 government grant deducted directly by an MCS-certified installer when replacing a fossil-fuel boiler with an air-source or ground-source heat pump.',
+      howToClaim: 'Request quotes from 2–3 MCS-certified local installers; the installer submits the Ofgem voucher application for you.',
+      officialUrl: 'https://www.gov.uk/apply-boiler-upgrade-scheme',
+      claimStatus: 'eligible',
+      updatedAt: '2026-12-18',
+    },
+    {
+      id: 'ben-whd',
+      slug: 'warm-home-discount-great-british-insulation-scheme',
+      title: 'Warm Home Discount (£150) & GB Insulation Grant',
+      department: 'DESNZ / Energy Suppliers',
+      category: 'Energy & Home Grants',
+      audience: 'all',
+      estimatedYearlyValue: 450,
+      incomeCapNote: 'Council Tax bands A–D with EPC D–G (GBIS) or qualifying benefits (WHD)',
+      eligibilitySummary:
+        'Receive a £150 electricity bill rebate under Warm Home Discount plus heavily subsidised or free loft/cavity wall insulation for homeowners and private tenants (with landlord permission).',
+      howToClaim: 'Check eligibility in 2 minutes via GOV.UK Great British Insulation Scheme checker.',
+      officialUrl: 'https://www.gov.uk/apply-great-british-insulation-scheme',
+      claimStatus: 'eligible',
+      updatedAt: '2026-12-20',
+    },
+    {
+      id: 'ben-marriage',
+      slug: 'hmrc-marriage-allowance-tax-rebate',
+      title: 'Marriage Allowance (Up to £252/yr + 4-Yr Backdate)',
+      department: 'HM Revenue & Customs',
+      category: 'Tax & Income',
+      audience: 'all',
+      estimatedYearlyValue: 252,
+      incomeCapNote: 'Married/civil partners where one earns under £12,570 and the other is a basic-rate taxpayer',
+      eligibilitySummary:
+        'Transfer £1,260 of unused Personal Allowance to your spouse/civil partner to cut annual income tax by up to £252, and backdate up to 4 tax years for a lump-sum HMRC rebate exceeding £1,000.',
+      howToClaim: 'Free direct application on GOV.UK Marriage Allowance (avoid paid third-party claim firms).',
+      officialUrl: 'https://www.gov.uk/marriage-allowance',
+      claimStatus: 'eligible',
+      updatedAt: '2026-12-17',
+    },
+    {
+      id: 'ben-hsf',
+      slug: 'household-support-fund-tenant-cost-of-living',
+      title: 'Household Support Fund & WaterSure Capped Bills',
+      department: 'Local Council & Water Providers',
+      category: 'Tenants & Cost of Living',
+      audience: 'tenant',
+      estimatedYearlyValue: 380,
+      incomeCapNote: 'Tenants & families facing energy, grocery, or metered water affordability pressure',
+      eligibilitySummary:
+        'Local councils distribute Household Support Fund supermarket/energy vouchers, while WaterSure caps metered water bills for families with 3+ children or qualifying medical conditions.',
+      howToClaim: 'Apply through your local borough council Household Support page and your water company Priority/WaterSure desk.',
+      officialUrl: 'https://www.gov.uk/cost-of-living',
+      claimStatus: 'eligible',
+      updatedAt: '2026-12-21',
+    },
+  ];
+}
+
+export function createDefaultLatestUpdates() {
+  return [
+    {
+      id: 'upd-1',
+      slug: 'ofgem-winter-energy-price-cap-standing-charge-update',
+      title: 'Ofgem Quarterly Energy Price Cap Update & Fixed Tariff Window',
+      category: 'Energy & Bills',
+      urgency: 'action_needed',
+      effectiveDate: '2027-01-01',
+      source: 'Ofgem UK',
+      summary:
+        'The new quarterly Ofgem Price Cap takes effect on 1 January. Several 12-month fixed tariffs and tracker deals are priced 6–9% below the standard variable cap, and zero-standing-charge options are expanding.',
+      whatToDo:
+        'Submit a smart or manual meter reading on 31 December and compare 12-month fixes in Bills & Money Savings before the new unit rates apply.',
+      read: false,
+    },
+    {
+      id: 'upd-2',
+      slug: 'uk-renters-rights-act-section-21-rent-increase-rules',
+      title: 'UK Renters’ Rights Reform: Section 21 Abolition & Annual Rent Cap Process',
+      category: 'Housing & Rent',
+      urgency: 'new_rule',
+      effectiveDate: '2026-12-15',
+      source: 'MHCLG / GOV.UK',
+      summary:
+        'Private tenants gain stronger protection against no-fault evictions, rent increases are limited to once per year via formal Section 13 notice (challengeable at tribunal at no risk of higher rent), and Awaab’s Law damp/mould repair deadlines apply.',
+      whatToDo:
+        'Keep your tenancy agreement, deposit protection certificate, and timestamped repair photos stored in Home365AI.',
+      read: false,
+    },
+    {
+      id: 'upd-3',
+      slug: 'working-parents-childcare-code-reconfirmation-deadline',
+      title: 'Childcare Choices Code Deadline: Reconfirm Before 31 December',
+      category: 'Tax & Benefits',
+      urgency: 'action_needed',
+      effectiveDate: '2026-12-31',
+      source: 'GOV.UK Childcare Choices',
+      summary:
+        'Parents using 15/30 Hours Funded Childcare or Tax-Free Childcare for the Spring term must apply or reconfirm their GOV.UK Childcare Account before 31 December so nurseries can validate codes.',
+      whatToDo:
+        'Log into your GOV.UK Childcare Account today and add the 3-month reconfirmation reminder to your Home Hub Digital Calendar.',
+      read: false,
+    },
+    {
+      id: 'upd-4',
+      slug: 'ofcom-one-touch-broadband-switch-pounds-and-pence-rule',
+      title: 'Ofcom Ban on Inflation-Linked Mid-Contract Broadband & Mobile Hikes',
+      category: 'Consumer Law',
+      urgency: 'money_saver',
+      effectiveDate: '2026-12-10',
+      source: 'Ofcom UK',
+      summary:
+        'Telecoms providers must state any mid-contract price increases clearly in exact pounds and pence upfront (no hidden CPI+3.9% surprises), and One-Touch Switching lets you change broadband provider in 1 working day.',
+      whatToDo:
+        'Check your broadband contract end date in Bills & Savings — out-of-contract households save £180–£260/yr by switching via One-Touch.',
+      read: false,
+    },
+    {
+      id: 'upd-5',
+      slug: 'dvla-electric-vehicle-ved-road-tax-changes',
+      title: 'DVLA EV Road Tax (VED) & Expensive Car Supplement Reminder',
+      category: 'Motoring & Fines',
+      urgency: 'new_rule',
+      effectiveDate: '2027-01-05',
+      source: 'DVLA / HM Treasury',
+      summary:
+        'Zero-emission EVs are now subject to standard annual Vehicle Excise Duty (£195/yr) and must be actively taxed even if previously £0 rated. Missing renewal triggers an automatic £80 DVLA penalty.',
+      whatToDo:
+        'Verify your VED and MOT dates in Calendar & Safety -> Local Security & Fines to keep WhatsApp reminders active.',
+      read: true,
+    },
+    {
+      id: 'upd-6',
+      slug: 'uk-council-household-support-winter-vouchers-open',
+      title: 'Local Council Winter Household Support Vouchers Now Open',
+      category: 'Tax & Benefits',
+      urgency: 'money_saver',
+      effectiveDate: '2026-12-18',
+      source: 'Local Borough Councils',
+      summary:
+        'Borough councils across London, Surrey, and the UK have released winter Household Support grants covering emergency energy credit, boiler repairs, and supermarket vouchers for eligible families.',
+      whatToDo:
+        'Check the Govt. Benefits Eligibility Checker tab to confirm which council and national grants your household qualifies for.',
+      read: false,
+    },
+  ];
+}
+
+export function createDefaultConsumerRights() {
+  return [
+    {
+      id: 'cr-cra2015',
+      slug: 'consumer-rights-act-2015-30-day-refund-repair-rights',
+      title: 'Faulty Goods, Appliances & Home Repairs (Consumer Rights Act 2015)',
+      lawReference: 'Consumer Rights Act 2015 (Sections 9, 10, 11, 22 & 49)',
+      category: 'Shopping & Appliances',
+      deadlineWindow: '30 days full refund • 6 months presumed fault • up to 6 years claim window',
+      summary:
+        'Goods must be of satisfactory quality, fit for purpose, and as described. Within 30 days you have a short-term right to reject faulty items for a full refund. Services and tradespeople must carry out work with reasonable care and skill at a reasonable price.',
+      keyRights: [
+        'Full refund within 30 days if an appliance, car, or product is faulty (retailer pays return shipping).',
+        'Between 30 days and 6 months, the fault is legally presumed to have existed at delivery unless the seller proves otherwise.',
+        'For home services/traders (Section 49–55), you can demand a free repeat performance or a price reduction if work is substandard.',
+      ],
+      escalationBody: 'Retailer Formal Complaint -> Alternative Dispute Resolution (ADR) / Citizens Advice -> Small Claims Court',
+    },
+    {
+      id: 'cr-sec75',
+      slug: 'section-75-credit-card-protection-and-chargeback',
+      title: 'Section 75 Credit Card Protection (£100–£30,000) & Chargeback',
+      lawReference: 'Consumer Credit Act 1974 (Section 75)',
+      category: 'Banking & Payments',
+      deadlineWindow: '6 years for Section 75 • 120 days for Visa/Mastercard Debit Chargeback',
+      summary:
+        'If you pay even a £1 deposit by credit card for a purchase or home improvement costing between £100 and £30,000, your card provider is jointly and severally liable if the company goes bust, misrepresents goods, or breaches contract.',
+      keyRights: [
+        'Applies even if only the booking deposit was paid on a credit card (and balance paid by bank transfer).',
+        'Covers flights, holidays, used cars, boilers, kitchens, and online orders from UK or overseas merchants.',
+        'For debit card or under-£100 purchases, ask your bank for a Chargeback within 120 days.',
+      ],
+      escalationBody: 'Card Issuer Dispute Team -> Financial Ombudsman Service (FOS — free & binding)',
+    },
+    {
+      id: 'cr-energy-telecom',
+      slug: 'ofgem-ofcom-automatic-compensation-energy-broadband',
+      title: 'Energy & Broadband Auto-Compensation (Ofgem & Ofcom)',
+      lawReference: 'Ofgem Guaranteed Standards & Ofcom Auto-Compensation Scheme',
+      category: 'Energy & Broadband',
+      deadlineWindow: 'Automatic credit within 10 working days (energy) / 30 days (broadband)',
+      summary:
+        'UK energy and major broadband providers must automatically pay compensation for missed appointments, delayed switches, delayed repairs, or faulty credit refunds — no court action needed.',
+      keyRights: [
+        '£40 automatic credit from energy suppliers for missed appointments or delayed switches (>15 working days).',
+        '£9.76/day from participating broadband ISPs after 2 working days of total loss of service, plus £30.49 per missed engineer slot.',
+        'Energy suppliers cannot back-bill you for unbilled usage older than 12 months if you were not at fault.',
+      ],
+      escalationBody: 'Provider Deadlock / 8 Weeks -> Energy Ombudsman or Communications Ombudsman (free)',
+    },
+    {
+      id: 'cr-renting',
+      slug: 'uk-tenants-deposit-protection-and-repair-rights',
+      title: 'Tenants’ Deposit Protection & Safe Home Repair Rights',
+      lawReference: 'Housing Act 2004 (s.213), Homes (Fitness for Human Habitation) Act & Renters’ Rights',
+      category: 'Housing & Renting',
+      deadlineWindow: 'Deposit must be protected within 30 days of payment',
+      summary:
+        'Landlords must protect your tenancy deposit in a government-approved scheme (DPS, TDS, or MyDeposits) within 30 days and keep heating, plumbing, electrics, and structure safe and free of hazardous damp/mould.',
+      keyRights: [
+        'Unprotected deposits entitle tenants to claim 1x to 3x the deposit amount in compensation.',
+        'Landlords cannot charge banned tenant fees (viewing, referencing, or renewal fees) under the Tenant Fees Act 2019.',
+        'Disputed deposit deductions can be challenged free of charge through the deposit scheme’s independent adjudicator.',
+      ],
+      escalationBody: 'TDS / DPS / MyDeposits Free Adjudication • Local Council Environmental Health • Property Ombudsman',
+    },
+    {
+      id: 'cr-travel',
+      slug: 'uk261-flight-delay-compensation-and-rail-delay-repay',
+      title: 'Flight Delay (UK261) & UK Train Delay Repay Rights',
+      lawReference: 'UK261 Air Passenger Rights & National Rail Conditions of Travel',
+      category: 'Travel & Transport',
+      deadlineWindow: 'Rail Delay Repay: 28 days • UK261 Flights: up to 6 years',
+      summary:
+        'Claim £220–£520 per passenger for UK-departing or UK-airline flights delayed 3+ hours (where within airline control), plus 25%–100% ticket refunds on UK trains delayed by 15 or 30 minutes.',
+      keyRights: [
+        'Short-haul flights delayed 3+ hrs: £220/person; medium-haul: £350; long-haul 4+ hrs: £520 plus meals & hotel care.',
+        'Most UK rail operators pay 25% refund for 15–29 min delays, 50% for 30–59 mins, and 100% for 60+ mins.',
+        'Airlines must provide duty-of-care food & accommodation even during weather/air-traffic delays.',
+      ],
+      escalationBody: 'Airline/Train Operator -> AviationADR / CEDR or Rail Ombudsman',
+    },
+    {
+      id: 'cr-cars',
+      slug: 'uk-used-car-dealer-rights-and-pcn-appeal-rights',
+      title: 'Used Car Dealer Rights, Warranties & Parking Fine Appeals',
+      lawReference: 'Consumer Rights Act 2015 & Traffic Management Act 2004',
+      category: 'Motoring & Cars',
+      deadlineWindow: '30-day rejection on dealer cars • 14-day 50% PCN discount window',
+      summary:
+        'Buying from a UK car dealer gives full statutory protection regardless of whether you bought an extended warranty. For unfair council or private parking tickets, appealing within 14 days normally freezes the 50% discount.',
+      keyRights: [
+        'Dealers cannot sell cars "sold as seen" to strip your statutory Consumer Rights Act 2015 rights.',
+        'Council PCNs challenged informally within 14 days usually preserve the reduced 50% rate while under review.',
+        'Private parking tickets from BPA/IPC members can be appealed free via POPLA or IAS.',
+      ],
+      escalationBody: 'The Motor Ombudsman • POPLA / London Tribunals / Traffic Penalty Tribunal',
+    },
+  ];
+}
