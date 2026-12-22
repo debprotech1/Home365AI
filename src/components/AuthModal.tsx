@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { LogIn, ShieldCheck, UserPlus, Wrench, X } from 'lucide-react';
 import { apiRequest } from '../lib/api';
-import type { UserType } from '../types/portal';
 
 interface AuthModalProps {
   initialMode: 'login' | 'register';
@@ -15,7 +14,8 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [householdName, setHouseholdName] = useState('');
-  const [userType, setUserType] = useState<UserType>('homeowner');
+  const [userType, setUserType] = useState<'member' | 'local_trader'>('member');
+  const [residencyType, setResidencyType] = useState<'homeowner' | 'tenant'>('homeowner');
   const [postcode, setPostcode] = useState('TW9 2AQ');
   const [town, setTown] = useState('Richmond, Surrey');
   const [whatsappNumber, setWhatsappNumber] = useState('+447700900412');
@@ -54,7 +54,7 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
           method: 'POST',
           body: JSON.stringify({ email, password }),
         });
-        await onSuccess('Signed in to your Home365AI account.');
+        await onSuccess('Signed in! Your Home Hub Digital Calendar is now active.');
       } else {
         await apiRequest('/api/auth/register', {
           method: 'POST',
@@ -64,14 +64,16 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
             password,
             householdName: householdName || (userType === 'local_trader' ? `${name} Trade Services` : `${name}'s Household`),
             userType,
-            residencyType: userType === 'tenant' ? 'tenant' : 'homeowner',
+            residencyType: userType === 'local_trader' ? 'homeowner' : residencyType,
             postcode,
             town,
             whatsappNumber,
             membershipTier,
           }),
         });
-        await onSuccess(`Welcome to Home365AI, ${name}! Your ${userType.replace('_', ' ')} account is ready.`);
+        await onSuccess(
+          `Welcome to Home365AI, ${name}! Your ${userType === 'local_trader' ? 'Local Trader' : 'Home Member'} account is ready.`
+        );
       }
       onClose();
     } catch (err) {
@@ -91,8 +93,8 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
             </h2>
             <p className="section-meta">
               {mode === 'login'
-                ? 'Sign in as a Homeowner, Tenant, Local Trader, or Community Host'
-                : 'Choose your user type to unlock tailored savings, trader listings, and local networking'}
+                ? 'Sign in as a Home Member, Local Trader, or Admin to unlock your Digital Calendar'
+                : 'Simple account types: join as a Home Member (Own or Rent) or Local Trader'}
             </p>
           </div>
           <button className="btn btn-ghost" onClick={onClose} aria-label="Close">
@@ -145,20 +147,39 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
         <form className="form-grid" onSubmit={handleSubmit}>
           {mode === 'register' && (
             <>
-              <div className="form-field full">
-                <label className="field-label" htmlFor="auth-usertype">User Type / Account Role</label>
+              <div className="form-field">
+                <label className="field-label" htmlFor="auth-usertype">Account Type</label>
                 <select
                   id="auth-usertype"
                   className="select"
                   value={userType}
-                  onChange={(e) => setUserType(e.target.value as UserType)}
+                  onChange={(e) => setUserType(e.target.value as 'member' | 'local_trader')}
                 >
-                  <option value="homeowner">Homeowner — Bills, Mortgage Savings, Warranties &amp; Neighbours</option>
-                  <option value="tenant">Tenant / Renter — Rent Negotiation, Water Meter &amp; Deals</option>
-                  <option value="local_trader">Local Trader / Service Provider — List &amp; Manage Your Services</option>
-                  <option value="community_host">Community Organiser / Parent — Events, Safety &amp; Local Guides</option>
+                  <option value="member">Home Member (Household &amp; Family)</option>
+                  <option value="local_trader">Local Trader (Service Provider)</option>
                 </select>
               </div>
+              {userType === 'member' ? (
+                <div className="form-field">
+                  <label className="field-label" htmlFor="auth-residency">Home Status (for Savings)</label>
+                  <select
+                    id="auth-residency"
+                    className="select"
+                    value={residencyType}
+                    onChange={(e) => setResidencyType(e.target.value as 'homeowner' | 'tenant')}
+                  >
+                    <option value="homeowner">Homeowner</option>
+                    <option value="tenant">Tenant / Renter</option>
+                  </select>
+                </div>
+              ) : (
+                <div className="form-field">
+                  <label className="field-label">Trader Perks</label>
+                  <div className="input" style={{ background: 'var(--bg-subtle)', color: 'var(--ink-secondary)', fontSize: '0.82rem' }}>
+                    List services, warranty dispatch &amp; Stripe deposits
+                  </div>
+                </div>
+              )}
               <div className="form-field">
                 <label className="field-label" htmlFor="auth-name">Full Name</label>
                 <input
@@ -245,10 +266,10 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
           {mode === 'login' && (
             <div className="form-field full">
               <div className="scheme-callout" style={{ flexDirection: 'column', gap: 8 }}>
-                <div style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>Quick Demo Accounts by User Type:</div>
+                <div style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>Quick Demo Accounts (3 Simple Roles):</div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <button id="fill-demo-homeowner" type="button" className="btn btn-secondary btn-sm" onClick={fillDemoHomeowner}>
-                    <ShieldCheck size={14} color="var(--brand)" /> Homeowner
+                    <ShieldCheck size={14} color="var(--brand)" /> Home Member
                   </button>
                   <button id="fill-demo-trader" type="button" className="btn btn-secondary btn-sm" onClick={fillDemoTrader}>
                     <Wrench size={14} color="var(--accent-warm)" /> Local Trader

@@ -3,5 +3,6 @@ dist/
 .env
 .env.*
 data/home365.json
+data/stripe-keys.json
 *.log
 .DS_Store

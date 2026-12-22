@@ -1,4 +1,4 @@
-export type UserType = 'homeowner' | 'tenant' | 'local_trader' | 'community_host' | 'admin';
+export type UserType = 'member' | 'local_trader' | 'admin' | 'homeowner' | 'tenant' | 'community_host';
 
 export interface HouseholdProfile {
   householdName: string;
@@ -480,10 +480,47 @@ export interface PaymentRecord {
   refundedAt?: string;
 }
 
+export interface GeoArea {
+  id: string;
+  slug: string;
+  postcode: string;
+  town: string;
+  region: string;
+  lat: number;
+  lng: number;
+  headline: string;
+  summary: string;
+  updatedAt: string;
+}
+
+export interface SeoSitemapSummary {
+  totalUrls: number;
+  sitemapUrl: string;
+  robotsUrl: string;
+  bySection: Record<string, number>;
+  recentUrls: {
+    path: string;
+    loc: string;
+    section: string;
+    priority: string;
+    lastmod: string;
+  }[];
+  autoSyncEnabled: boolean;
+  generatedAt: string;
+}
+
 export interface StripeGatewayInfo {
   liveConfigured: boolean;
   publishableKeyConfigured: boolean;
   webhookConfigured: boolean;
+  publishableKey?: string;
+  publishableKeyMasked?: string;
+  secretKeyMasked?: string;
+  webhookSecretMasked?: string;
+  keyMode?: 'live' | 'test' | 'sandbox';
+  source?: 'admin_panel' | 'env' | 'sandbox';
+  updatedAt?: string;
+  webhookUrl?: string;
   mode: string;
 }
 
@@ -492,6 +529,8 @@ export interface PortalData {
   profile: HouseholdProfile;
   frontendConfig: FrontendConfig;
   stripeGateway: StripeGatewayInfo;
+  seoSummary?: SeoSitemapSummary;
+  geoAreas?: GeoArea[];
   payments: PaymentRecord[];
   membershipPlans: MembershipPlan[];
   bills: Bill[];

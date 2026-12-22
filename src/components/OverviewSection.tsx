@@ -1,7 +1,6 @@
 import {
   ArrowRight,
   Calendar,
-  Car,
   CheckCircle2,
   MessageCircle,
   MessagesSquare,
@@ -10,15 +9,26 @@ import {
   Wrench,
 } from 'lucide-react';
 import { formatGBP, formatShortDate } from '../lib/api';
+import { HomeHubCalendar } from './HomeHubCalendar';
 import type { PortalData, PortalTab } from '../types/portal';
 
 interface OverviewSectionProps {
   data: PortalData;
   onNavigate: (tab: PortalTab) => void;
   onOpenInviteFriends?: () => void;
+  onOpenLogin: () => void;
+  onRefresh: () => Promise<void>;
+  onToast: (msg: string) => void;
 }
 
-export function OverviewSection({ data, onNavigate, onOpenInviteFriends }: OverviewSectionProps) {
+export function OverviewSection({
+  data,
+  onNavigate,
+  onOpenInviteFriends,
+  onOpenLogin,
+  onRefresh,
+  onToast,
+}: OverviewSectionProps) {
   const monthlyBills = data.bills.reduce((sum, b) => sum + b.monthlyAmount, 0);
   const dueOrOverdue = data.bills.filter((b) => b.status !== 'paid');
   const residency = data.profile.residencyType || 'homeowner';
@@ -54,14 +64,12 @@ export function OverviewSection({ data, onNavigate, onOpenInviteFriends }: Overv
             </span>
             <span className={`badge ${residency === 'tenant' ? 'badge-tenant' : 'badge-warm'}`}>
               {data.profile.userType === 'admin'
-                ? 'Administrator Mode'
+                ? 'Admin'
                 : data.profile.userType === 'local_trader'
-                ? 'Local Trader Mode'
-                : data.profile.userType === 'community_host'
-                ? 'Community Host Mode'
+                ? 'Local Trader'
                 : residency === 'tenant'
-                ? 'Tenant / Renter Mode'
-                : 'Homeowner Mode'}
+                ? 'Home Member • Tenant'
+                : 'Home Member • Homeowner'}
             </span>
           </div>
           <h1 className="page-title">
@@ -137,15 +145,23 @@ export function OverviewSection({ data, onNavigate, onOpenInviteFriends }: Overv
 
         <div className="kpi-card">
           <div className="kpi-label">
-            <span>Deals, Guides &amp; Kids</span>
+            <span>SEO Pages &amp; Deals</span>
             <MessageCircle size={16} color="var(--whatsapp)" />
           </div>
-          <div className="kpi-value mono">{(data.deals || []).length} vouchers</div>
+          <div className="kpi-value mono">{data.seoSummary?.totalUrls || (data.contentGuides || []).length} URLs</div>
           <div className="kpi-sub">
-            {(data.contentGuides || []).length} SEO guides • {openTasks.length} open tasks
+            Auto-indexed in sitemap • {(data.deals || []).length} deals • {openTasks.length} tasks
           </div>
         </div>
       </section>
+
+      <HomeHubCalendar
+        data={data}
+        onNavigate={onNavigate}
+        onOpenLogin={onOpenLogin}
+        onRefresh={onRefresh}
+        onToast={onToast}
+      />
 
       <div className="two-col">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>

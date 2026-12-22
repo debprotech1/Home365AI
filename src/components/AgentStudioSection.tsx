@@ -28,6 +28,38 @@ interface QuickMission {
 }
 
 const MISSIONS_BY_ROLE: Record<UserType, QuickMission[]> = {
+  member: [
+    {
+      id: 'warranty_autopilot',
+      label: 'Auto-Assign Expiring Warranty to Local Trader',
+      prompt: 'Scan expiring home warranties, auto-assign the matched local trader, book the calendar slot, and draft WhatsApp.',
+      roleTag: 'Home Member',
+    },
+    {
+      id: 'savings_audit',
+      label: 'Audit Bills, Apply Best Switch & Claim Voucher',
+      prompt: 'Audit my household bills, apply the top yearly saving switch, and claim the best eligible voucher.',
+      roleTag: 'Savings',
+    },
+    {
+      id: 'fines_shield',
+      label: 'Run UK Fines & 14-Day PCN Shield',
+      prompt: 'Check urgent PCN, Dartford Crossing, MOT & compliance deadlines and queue WhatsApp reminders.',
+      roleTag: 'Fines Shield',
+    },
+    {
+      id: 'social_connect',
+      label: 'Accept People Next Door Networking Invites',
+      prompt: 'Accept my incoming People Next Door neighbour invites and sync them to WhatsApp.',
+      roleTag: 'Social',
+    },
+    {
+      id: 'travel_plan',
+      label: 'Plan Budget UK Family Getaway + Railcard Tip',
+      prompt: 'Plan our next kid-friendly UK family holiday stacked with active vouchers.',
+      roleTag: 'Family Travel',
+    },
+  ],
   homeowner: [
     {
       id: 'warranty_autopilot',
@@ -161,11 +193,12 @@ const MISSIONS_BY_ROLE: Record<UserType, QuickMission[]> = {
 };
 
 const ROLE_LABELS: Record<UserType, string> = {
-  homeowner: 'Homeowner',
-  tenant: 'Tenant / Renter',
+  member: 'Home Member',
+  homeowner: 'Home Member',
+  tenant: 'Home Member',
   local_trader: 'Local Trader',
-  community_host: 'Community Host',
-  admin: 'Administrator',
+  community_host: 'Home Member',
+  admin: 'Admin',
 };
 
 export function AgentStudioSection({

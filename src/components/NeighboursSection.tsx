@@ -22,10 +22,11 @@ interface NeighboursSectionProps {
 }
 
 const USER_TYPE_LABELS: Record<UserType, string> = {
-  homeowner: 'Homeowner',
-  tenant: 'Tenant / Renter',
+  member: 'Home Member',
+  homeowner: 'Home Member',
+  tenant: 'Home Member',
   local_trader: 'Local Trader',
-  community_host: 'Community Host',
+  community_host: 'Home Member',
   admin: 'Admin',
 };
 
@@ -220,11 +221,9 @@ export function NeighboursSection({
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value as 'all' | UserType)}
           >
-            <option value="all">All User Types</option>
-            <option value="homeowner">Homeowners</option>
-            <option value="tenant">Tenants / Renters</option>
+            <option value="all">All Account Types</option>
+            <option value="member">Home Members</option>
             <option value="local_trader">Local Traders</option>
-            <option value="community_host">Community Hosts</option>
           </select>
           <div className="search-input-wrap" style={{ maxWidth: 260 }}>
             <Search size={16} />

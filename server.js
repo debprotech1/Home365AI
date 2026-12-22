@@ -13,6 +13,7 @@ import {
   createDefaultFines,
   createDefaultFriendInvites,
   createDefaultFrontendConfig,
+  createDefaultGeoAreas,
   createDefaultHouseWorks,
   createDefaultMembershipPlans,
   createDefaultNeighbours,
@@ -29,16 +30,129 @@ import {
   createDefaultAgentRuns,
   executeAgentMission,
 } from './data/agentEngine.js';
+import { generateAiContent } from './data/aiContentEngine.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const DATA_DIR = path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'home365.json');
+const STRIPE_KEYS_FILE = path.join(DATA_DIR, 'stripe-keys.json');
 const DIST_DIR = path.join(__dirname, 'dist');
 const SESSION_COOKIE = 'home365_session';
 const SESSION_SECRET = process.env.SESSION_SECRET || 'home365ai-local-session-secret-v1';
-const stripeClient = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null;
+
+// --- Dynamic Stripe Keys & Hot-Swappable SDK Client ---
+let cachedStripeSecret = '';
+let cachedStripeClient = null;
+
+function readSavedStripeKeys() {
+  try {
+    if (!fs.existsSync(STRIPE_KEYS_FILE)) return {};
+    const parsed = JSON.parse(fs.readFileSync(STRIPE_KEYS_FILE, 'utf8'));
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveStripeKeysToDisk(keys) {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(STRIPE_KEYS_FILE, JSON.stringify(keys, null, 2), { encoding: 'utf8', mode: 0o600 });
+}
+
+function getStripeKeys() {
+  const saved = readSavedStripeKeys();
+  const publishableKey = String(saved.publishableKey || process.env.STRIPE_PUBLISHABLE_KEY || '').trim();
+  const secretKey = String(saved.secretKey || process.env.STRIPE_SECRET_KEY || '').trim();
+  const webhookSecret = String(saved.webhookSecret || process.env.STRIPE_WEBHOOK_SECRET || '').trim();
+  const source = saved.secretKey || saved.publishableKey || saved.webhookSecret
+    ? 'admin_panel'
+    : process.env.STRIPE_SECRET_KEY
+    ? 'env'
+    : 'sandbox';
+  return {
+    publishableKey,
+    secretKey,
+    webhookSecret,
+    source,
+    updatedAt: saved.updatedAt || '',
+  };
+}
+
+function getStripeClient() {
+  const { secretKey } = getStripeKeys();
+  if (!secretKey) {
+    cachedStripeSecret = '';
+    cachedStripeClient = null;
+    return null;
+  }
+  if (cachedStripeClient && cachedStripeSecret === secretKey) {
+    return cachedStripeClient;
+  }
+  cachedStripeSecret = secretKey;
+  cachedStripeClient = new Stripe(secretKey);
+  return cachedStripeClient;
+}
+
+function maskStripeKey(key) {
+  if (!key) return '';
+  if (key.length <= 12) return '••••' + key.slice(-4);
+  return `${key.slice(0, 8)}••••••${key.slice(-4)}`;
+}
+
+function getStripeGatewayStatus(baseUrl = '') {
+  const keys = getStripeKeys();
+  const hasSecret = Boolean(keys.secretKey);
+  const keyMode = hasSecret
+    ? keys.secretKey.startsWith('sk_live_')
+      ? 'live'
+      : 'test'
+    : 'sandbox';
+  const mode =
+    keyMode === 'live'
+      ? 'Stripe Live Mode Connected'
+      : keyMode === 'test'
+      ? 'Stripe Test API Connected'
+      : 'Stripe Test Sandbox (Add Keys in Admin)';
+  return {
+    liveConfigured: hasSecret,
+    publishableKeyConfigured: Boolean(keys.publishableKey),
+    webhookConfigured: Boolean(keys.webhookSecret),
+    publishableKey: keys.publishableKey,
+    publishableKeyMasked: maskStripeKey(keys.publishableKey),
+    secretKeyMasked: maskStripeKey(keys.secretKey),
+    webhookSecretMasked: maskStripeKey(keys.webhookSecret),
+    keyMode,
+    source: keys.source,
+    updatedAt: keys.updatedAt,
+    webhookUrl: baseUrl ? `${baseUrl}/api/payments/webhook` : '/api/payments/webhook',
+    mode,
+  };
+}
+
+function normalizeUserType(raw, allowAdmin = false) {
+  const v = String(raw || '').trim().toLowerCase();
+  if (allowAdmin && v === 'admin') return 'admin';
+  if (v === 'local_trader') return 'local_trader';
+  return 'member';
+}
+
+function makeUniqueSlug(collection, baseText, fallbackPrefix) {
+  const base =
+    String(baseText || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 72) || `${fallbackPrefix}-${crypto.randomBytes(3).toString('hex')}`;
+  let candidate = base;
+  let counter = 2;
+  while (Array.isArray(collection) && collection.some((item) => item.slug === candidate)) {
+    candidate = `${base}-${counter}`;
+    counter += 1;
+  }
+  return candidate;
+}
 
 function buildDefaultGallery(listing) {
   if (listing.type === 'car') {
@@ -63,8 +177,10 @@ function hydrateAndMigrate(rawStore) {
     parsed.profile = createInitialSeedData().profile;
     dirty = true;
   }
-  if (!parsed.profile.userType) {
-    parsed.profile.userType = parsed.profile.residencyType || 'homeowner';
+  const normalizedProfileRole = normalizeUserType(parsed.profile.userType, true);
+  if (parsed.profile.userType !== normalizedProfileRole) {
+    if (parsed.profile.userType === 'tenant') parsed.profile.residencyType = 'tenant';
+    parsed.profile.userType = normalizedProfileRole;
     dirty = true;
   }
   if (!parsed.profile.residencyType) {
@@ -88,8 +204,10 @@ function hydrateAndMigrate(rawStore) {
     dirty = true;
   } else {
     for (const u of parsed.users) {
-      if (!u.userType) {
-        u.userType = u.residencyType || 'homeowner';
+      const norm = normalizeUserType(u.userType, true);
+      if (u.userType !== norm) {
+        if (u.userType === 'tenant') u.residencyType = 'tenant';
+        u.userType = norm;
         dirty = true;
       }
     }
@@ -107,6 +225,10 @@ function hydrateAndMigrate(rawStore) {
   }
   if (!Array.isArray(parsed.contentGuides) || parsed.contentGuides.length === 0) {
     parsed.contentGuides = createDefaultContentGuides();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.geoAreas) || parsed.geoAreas.length === 0) {
+    parsed.geoAreas = createDefaultGeoAreas();
     dirty = true;
   }
   if (!Array.isArray(parsed.deals) || parsed.deals.length === 0) {
@@ -140,6 +262,14 @@ function hydrateAndMigrate(rawStore) {
   if (!Array.isArray(parsed.neighbours) || parsed.neighbours.length === 0) {
     parsed.neighbours = createDefaultNeighbours();
     dirty = true;
+  } else {
+    for (const n of parsed.neighbours) {
+      const norm = normalizeUserType(n.userType, false);
+      if (n.userType !== norm) {
+        n.userType = norm;
+        dirty = true;
+      }
+    }
   }
   if (!Array.isArray(parsed.friendInvites) || parsed.friendInvites.length === 0) {
     parsed.friendInvites = createDefaultFriendInvites();
@@ -162,7 +292,7 @@ function hydrateAndMigrate(rawStore) {
     dirty = true;
   }
 
-  // Enrich listings with gallery photos & featured flag
+  // Enrich listings with gallery photos, featured flag, & dedicated SEO slug
   if (Array.isArray(parsed.listings)) {
     for (const listing of parsed.listings) {
       if (!Array.isArray(listing.gallery) || listing.gallery.length === 0) {
@@ -171,6 +301,10 @@ function hydrateAndMigrate(rawStore) {
       }
       if (listing.featured === undefined) {
         listing.featured = listing.id === 'list-3';
+        dirty = true;
+      }
+      if (!listing.slug) {
+        listing.slug = makeUniqueSlug(parsed.listings, `${listing.title}-${listing.location}`, 'listing');
         dirty = true;
       }
     }
@@ -191,7 +325,7 @@ function hydrateAndMigrate(rawStore) {
     }
   }
 
-  // Enrich services with warrantyPartner, acceptingJobs & featured flags
+  // Enrich services with warrantyPartner, acceptingJobs, featured & dedicated SEO slug
   if (Array.isArray(parsed.services)) {
     for (const srv of parsed.services) {
       if (srv.warrantyPartner === undefined) {
@@ -206,6 +340,36 @@ function hydrateAndMigrate(rawStore) {
         srv.featured = srv.id === 'srv-1';
         dirty = true;
       }
+      if (!srv.slug) {
+        srv.slug = makeUniqueSlug(parsed.services, `${srv.businessName}-${srv.coverage}`, 'trader');
+        dirty = true;
+      }
+    }
+  }
+
+  // Ensure dedicated SEO slugs on deals, events, travelIdeas, and discussions
+  for (const deal of parsed.deals || []) {
+    if (!deal.slug) {
+      deal.slug = makeUniqueSlug(parsed.deals, `${deal.title}-${deal.brand}`, 'deal');
+      dirty = true;
+    }
+  }
+  for (const evt of parsed.events || []) {
+    if (!evt.slug) {
+      evt.slug = makeUniqueSlug(parsed.events, `${evt.title}-${evt.location}`, 'event');
+      dirty = true;
+    }
+  }
+  for (const idea of parsed.travelIdeas || []) {
+    if (!idea.slug) {
+      idea.slug = makeUniqueSlug(parsed.travelIdeas, `${idea.title}-${idea.destination}`, 'travel');
+      dirty = true;
+    }
+  }
+  for (const post of parsed.discussions || []) {
+    if (!post.slug) {
+      post.slug = makeUniqueSlug(parsed.discussions, `${post.title}-${post.postcode}`, 'thread');
+      dirty = true;
     }
   }
 
@@ -404,12 +568,14 @@ const app = express();
 
 // Raw Stripe webhook handler must precede express.json()
 app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), (req, res) => {
-  if (!stripeClient || !process.env.STRIPE_WEBHOOK_SECRET) {
+  const client = getStripeClient();
+  const { webhookSecret } = getStripeKeys();
+  if (!client || !webhookSecret) {
     return res.status(200).json({ received: true, mode: 'sandbox' });
   }
   try {
     const sig = req.headers['stripe-signature'];
-    const event = stripeClient.webhooks.constructEvent(req.body, sig, process.env.STRIPE_WEBHOOK_SECRET);
+    const event = client.webhooks.constructEvent(req.body, sig, webhookSecret);
     if (event.type === 'checkout.session.completed') {
       const session = event.data.object;
       const payment = (store.payments || []).find((p) => p.sessionId === session.id);
@@ -428,92 +594,418 @@ app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), (re
 
 app.use(express.json({ limit: '4mb' }));
 
-// --- SEO & GEO INDEXABLE ENDPOINTS ---
+// --- SEO & GEO DEDICATED URLS + AUTOMATIC DYNAMIC XML SITEMAP ---
+function buildSitemapEntries(baseUrl) {
+  const today = new Date().toISOString().slice(0, 10);
+  const entries = [
+    { loc: `${baseUrl}/`, lastmod: today, changefreq: 'daily', priority: '1.0', section: 'home' },
+  ];
+
+  for (const g of store.contentGuides || []) {
+    if (!g.slug) continue;
+    entries.push({
+      loc: `${baseUrl}/guides/${encodeURIComponent(g.slug)}`,
+      lastmod: g.updatedAt || today,
+      changefreq: 'weekly',
+      priority: '0.90',
+      section: 'guides',
+    });
+  }
+  for (const a of store.geoAreas || []) {
+    if (!a.slug) continue;
+    entries.push({
+      loc: `${baseUrl}/areas/${encodeURIComponent(a.slug)}`,
+      lastmod: a.updatedAt || today,
+      changefreq: 'weekly',
+      priority: '0.88',
+      section: 'areas',
+    });
+  }
+  for (const l of store.listings || []) {
+    if (!l.slug) continue;
+    entries.push({
+      loc: `${baseUrl}/marketplace/${encodeURIComponent(l.slug)}`,
+      lastmod: l.postedAt || today,
+      changefreq: 'daily',
+      priority: '0.85',
+      section: 'marketplace',
+    });
+  }
+  for (const s of store.services || []) {
+    if (!s.slug) continue;
+    entries.push({
+      loc: `${baseUrl}/traders/${encodeURIComponent(s.slug)}`,
+      lastmod: today,
+      changefreq: 'weekly',
+      priority: '0.85',
+      section: 'traders',
+    });
+  }
+  for (const d of store.deals || []) {
+    if (!d.slug) continue;
+    entries.push({
+      loc: `${baseUrl}/deals/${encodeURIComponent(d.slug)}`,
+      lastmod: today,
+      changefreq: 'daily',
+      priority: '0.80',
+      section: 'deals',
+    });
+  }
+  for (const e of store.events || []) {
+    if (!e.slug) continue;
+    entries.push({
+      loc: `${baseUrl}/events/${encodeURIComponent(e.slug)}`,
+      lastmod: e.date || today,
+      changefreq: 'weekly',
+      priority: '0.78',
+      section: 'events',
+    });
+  }
+  for (const t of store.travelIdeas || []) {
+    if (!t.slug) continue;
+    entries.push({
+      loc: `${baseUrl}/travel/${encodeURIComponent(t.slug)}`,
+      lastmod: today,
+      changefreq: 'monthly',
+      priority: '0.75',
+      section: 'travel',
+    });
+  }
+  for (const p of store.discussions || []) {
+    if (!p.slug) continue;
+    entries.push({
+      loc: `${baseUrl}/community/${encodeURIComponent(p.slug)}`,
+      lastmod: (p.createdAt || today).slice(0, 10),
+      changefreq: 'daily',
+      priority: '0.72',
+      section: 'community',
+    });
+  }
+  return entries;
+}
+
+function getSitemapSummary(baseUrl) {
+  const entries = buildSitemapEntries(baseUrl);
+  const bySection = {};
+  for (const e of entries) {
+    bySection[e.section] = (bySection[e.section] || 0) + 1;
+  }
+  return {
+    totalUrls: entries.length,
+    sitemapUrl: `${baseUrl}/sitemap.xml`,
+    robotsUrl: `${baseUrl}/robots.txt`,
+    bySection,
+    recentUrls: entries.slice(0, 18).map((e) => ({
+      path: e.loc.replace(baseUrl, '') || '/',
+      loc: e.loc,
+      section: e.section,
+      priority: e.priority,
+      lastmod: e.lastmod,
+    })),
+    autoSyncEnabled: true,
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+function renderSeoPage(res, next, { title, description, canonical, ogType = 'website', placename = 'United Kingdom', jsonLd, noscriptHtml = '' }) {
+  const indexPath = path.join(DIST_DIR, 'index.html');
+  if (!fs.existsSync(indexPath)) return next();
+  let html = fs.readFileSync(indexPath, 'utf8');
+  const siteBrand = store.frontendConfig?.siteName || 'Home365AI';
+  html = html.replace(/<title>.*?<\/title>/, `<title>${escapeHtml(title)} | ${escapeHtml(siteBrand)}</title>`);
+  const seoHead = `
+    <meta name="description" content="${escapeHtml(description)}" />
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
+    <link rel="canonical" href="${escapeHtml(canonical)}" />
+    <meta property="og:type" content="${escapeHtml(ogType)}" />
+    <meta property="og:site_name" content="${escapeHtml(siteBrand)}" />
+    <meta property="og:title" content="${escapeHtml(title)}" />
+    <meta property="og:description" content="${escapeHtml(description)}" />
+    <meta property="og:url" content="${escapeHtml(canonical)}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${escapeHtml(title)}" />
+    <meta name="twitter:description" content="${escapeHtml(description)}" />
+    <meta name="geo.region" content="GB" />
+    <meta name="geo.placename" content="${escapeHtml(placename)}" />
+    <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
+  `;
+  html = html.replace('</head>', `${seoHead}\n  </head>`);
+  if (noscriptHtml) {
+    html = html.replace('<div id="root"></div>', `<div id="root"></div><noscript><main>${noscriptHtml}</main></noscript>`);
+  }
+  res.type('text/html').send(html);
+}
+
 app.get('/robots.txt', (req, res) => {
   const baseUrl = `${req.protocol}://${req.get('host')}`;
   res.type('text/plain').send(
-    `User-agent: *\nAllow: /\nAllow: /guides/\nSitemap: ${baseUrl}/sitemap.xml\n`
+    [
+      'User-agent: *',
+      'Allow: /',
+      'Allow: /guides/',
+      'Allow: /areas/',
+      'Allow: /marketplace/',
+      'Allow: /traders/',
+      'Allow: /deals/',
+      'Allow: /events/',
+      'Allow: /travel/',
+      'Allow: /community/',
+      'Disallow: /api/admin/',
+      `Sitemap: ${baseUrl}/sitemap.xml`,
+    ].join('\n') + '\n'
   );
 });
 
 app.get('/sitemap.xml', (req, res) => {
   const baseUrl = `${req.protocol}://${req.get('host')}`;
-  const urls = [
-    { loc: `${baseUrl}/`, lastmod: new Date().toISOString().slice(0, 10), priority: '1.0' },
-    ...store.contentGuides.map((g) => ({
-      loc: `${baseUrl}/guides/${encodeURIComponent(g.slug)}`,
-      lastmod: g.updatedAt || new Date().toISOString().slice(0, 10),
-      priority: '0.85',
-    })),
-  ];
+  const urls = buildSitemapEntries(baseUrl);
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
     .map(
       (u) =>
-        `  <url>\n    <loc>${escapeHtml(u.loc)}</loc>\n    <lastmod>${escapeHtml(u.lastmod)}</lastmod>\n    <priority>${u.priority}</priority>\n  </url>`
+        `  <url>\n    <loc>${escapeHtml(u.loc)}</loc>\n    <lastmod>${escapeHtml(u.lastmod)}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
     )
     .join('\n')}\n</urlset>`;
   res.type('application/xml').send(xml);
 });
 
-// Server-side SEO/GEO metadata injection for indexable guide URLs
-app.get('/guides/:slug', (req, res, next) => {
-  const guide = store.contentGuides.find((g) => g.slug === req.params.slug);
-  const indexPath = path.join(DIST_DIR, 'index.html');
-  if (!guide || !fs.existsSync(indexPath)) return next();
+app.get('/api/seo/sitemap-summary', (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  res.json(getSitemapSummary(baseUrl));
+});
 
+// Dedicated SEO/GEO SSR routes across all 8 namespaces
+app.get('/guides/:slug', (req, res, next) => {
+  const guide = (store.contentGuides || []).find((g) => g.slug === req.params.slug);
+  if (!guide) return next();
   const baseUrl = `${req.protocol}://${req.get('host')}`;
   const canonical = `${baseUrl}/guides/${encodeURIComponent(guide.slug)}`;
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'Article',
-        headline: guide.title,
-        description: guide.metaDescription,
-        author: { '@type': 'Organization', name: guide.author || 'Home365AI' },
-        dateModified: guide.updatedAt,
-        datePublished: guide.updatedAt,
-        mainEntityOfPage: canonical,
-        spatialCoverage: { '@type': 'Place', name: guide.region || 'United Kingdom' },
-        articleSection: guide.category,
-      },
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home365AI', item: `${baseUrl}/` },
-          { '@type': 'ListItem', position: 2, name: guide.category, item: `${baseUrl}/guides/${guide.slug}` },
-          { '@type': 'ListItem', position: 3, name: guide.title, item: canonical },
-        ],
-      },
-      ...(guide.faqs?.length
-        ? [
-            {
-              '@type': 'FAQPage',
-              mainEntity: guide.faqs.map((faq) => ({
-                '@type': 'Question',
-                name: faq.question,
-                acceptedAnswer: { '@type': 'Answer', text: faq.answer },
-              })),
-            },
-          ]
-        : []),
-    ],
-  };
+  return renderSeoPage(res, next, {
+    title: guide.title,
+    description: guide.metaDescription || guide.quickAnswer,
+    canonical,
+    ogType: 'article',
+    placename: guide.region || 'United Kingdom',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Article',
+          headline: guide.title,
+          description: guide.metaDescription,
+          author: { '@type': 'Organization', name: guide.author || 'Home365AI' },
+          dateModified: guide.updatedAt,
+          datePublished: guide.updatedAt,
+          mainEntityOfPage: canonical,
+          spatialCoverage: { '@type': 'Place', name: guide.region || 'United Kingdom' },
+          articleSection: guide.category,
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home365AI', item: `${baseUrl}/` },
+            { '@type': 'ListItem', position: 2, name: guide.category, item: canonical },
+            { '@type': 'ListItem', position: 3, name: guide.title, item: canonical },
+          ],
+        },
+        ...(guide.faqs?.length
+          ? [
+              {
+                '@type': 'FAQPage',
+                mainEntity: guide.faqs.map((faq) => ({
+                  '@type': 'Question',
+                  name: faq.question,
+                  acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+                })),
+              },
+            ]
+          : []),
+      ],
+    },
+    noscriptHtml: `<h1>${escapeHtml(guide.title)}</h1><p>${escapeHtml(guide.quickAnswer)}</p>`,
+  });
+});
 
-  let html = fs.readFileSync(indexPath, 'utf8');
-  html = html.replace(/<title>.*?<\/title>/, `<title>${escapeHtml(guide.title)} | Home365AI</title>`);
-  const seoHead = `
-    <meta name="description" content="${escapeHtml(guide.metaDescription)}" />
-    <link rel="canonical" href="${escapeHtml(canonical)}" />
-    <meta property="og:type" content="article" />
-    <meta property="og:title" content="${escapeHtml(guide.title)}" />
-    <meta property="og:description" content="${escapeHtml(guide.metaDescription)}" />
-    <meta property="og:url" content="${escapeHtml(canonical)}" />
-    <meta name="geo.region" content="GB" />
-    <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
-  `;
-  html = html.replace('</head>', `${seoHead}\n  </head>`);
-  res.type('text/html').send(html);
+app.get('/areas/:slug', (req, res, next) => {
+  const area = (store.geoAreas || []).find((a) => a.slug === req.params.slug);
+  if (!area) return next();
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const canonical = `${baseUrl}/areas/${encodeURIComponent(area.slug)}`;
+  return renderSeoPage(res, next, {
+    title: area.headline,
+    description: area.summary,
+    canonical,
+    ogType: 'website',
+    placename: `${area.town} ${area.postcode}`,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Place',
+          name: `${area.town} (${area.postcode})`,
+          description: area.summary,
+          geo: { '@type': 'GeoCoordinates', latitude: area.lat, longitude: area.lng },
+          url: canonical,
+        },
+        {
+          '@type': 'FAQPage',
+          mainEntity: [
+            {
+              '@type': 'Question',
+              name: `What local household services and savings are available in ${area.town} (${area.postcode})?`,
+              acceptedAnswer: { '@type': 'Answer', text: area.summary },
+            },
+          ],
+        },
+      ],
+    },
+    noscriptHtml: `<h1>${escapeHtml(area.headline)}</h1><p>${escapeHtml(area.summary)}</p>`,
+  });
+});
+
+app.get('/marketplace/:slug', (req, res, next) => {
+  const listing = (store.listings || []).find((l) => l.slug === req.params.slug);
+  if (!listing) return next();
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const canonical = `${baseUrl}/marketplace/${encodeURIComponent(listing.slug)}`;
+  return renderSeoPage(res, next, {
+    title: `${listing.title} — £${Number(listing.price).toLocaleString('en-GB')} (${listing.location})`,
+    description: listing.description,
+    canonical,
+    ogType: 'product',
+    placename: listing.location,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': listing.type === 'car' ? 'Vehicle' : 'Residence',
+      name: listing.title,
+      description: listing.description,
+      url: canonical,
+      offers: {
+        '@type': 'Offer',
+        priceCurrency: 'GBP',
+        price: listing.price,
+        availability: 'https://schema.org/InStock',
+      },
+    },
+    noscriptHtml: `<h1>${escapeHtml(listing.title)}</h1><p>£${escapeHtml(listing.price)} in ${escapeHtml(listing.location)} — ${escapeHtml(listing.description)}</p>`,
+  });
+});
+
+app.get('/traders/:slug', (req, res, next) => {
+  const srv = (store.services || []).find((s) => s.slug === req.params.slug);
+  if (!srv) return next();
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const canonical = `${baseUrl}/traders/${encodeURIComponent(srv.slug)}`;
+  return renderSeoPage(res, next, {
+    title: `${srv.businessName} — ${srv.category} in ${srv.coverage}`,
+    description: `${srv.accreditation}. ${srv.summary} (${srv.priceUnit})`,
+    canonical,
+    ogType: 'business.business',
+    placename: srv.coverage,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'HomeAndConstructionBusiness',
+      name: srv.businessName,
+      description: srv.summary,
+      areaServed: srv.coverage,
+      url: canonical,
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: srv.rating,
+        reviewCount: srv.reviewCount || 1,
+      },
+    },
+    noscriptHtml: `<h1>${escapeHtml(srv.businessName)}</h1><p>${escapeHtml(srv.category)} covering ${escapeHtml(srv.coverage)} — ${escapeHtml(srv.summary)}</p>`,
+  });
+});
+
+app.get('/deals/:slug', (req, res, next) => {
+  const deal = (store.deals || []).find((d) => d.slug === req.params.slug);
+  if (!deal) return next();
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const canonical = `${baseUrl}/deals/${encodeURIComponent(deal.slug)}`;
+  return renderSeoPage(res, next, {
+    title: `${deal.title} (${deal.discountBadge}) — ${deal.brand}`,
+    description: deal.summary,
+    canonical,
+    placename: store.profile.town,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'Offer',
+      name: deal.title,
+      description: deal.summary,
+      priceCurrency: 'GBP',
+      validThrough: deal.expiresAt,
+      url: canonical,
+    },
+    noscriptHtml: `<h1>${escapeHtml(deal.title)}</h1><p>${escapeHtml(deal.summary)} Code: ${escapeHtml(deal.voucherCode)}</p>`,
+  });
+});
+
+app.get('/events/:slug', (req, res, next) => {
+  const evt = (store.events || []).find((e) => e.slug === req.params.slug);
+  if (!evt) return next();
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const canonical = `${baseUrl}/events/${encodeURIComponent(evt.slug)}`;
+  return renderSeoPage(res, next, {
+    title: `${evt.title} — ${evt.location}`,
+    description: evt.description || `${evt.scope} event on ${evt.date} at ${evt.location}`,
+    canonical,
+    placename: evt.location,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'Event',
+      name: evt.title,
+      startDate: evt.date,
+      location: { '@type': 'Place', name: evt.location },
+      description: evt.description,
+      url: canonical,
+    },
+    noscriptHtml: `<h1>${escapeHtml(evt.title)}</h1><p>${escapeHtml(evt.date)} ${escapeHtml(evt.time)} at ${escapeHtml(evt.location)}</p>`,
+  });
+});
+
+app.get('/travel/:slug', (req, res, next) => {
+  const idea = (store.travelIdeas || []).find((t) => t.slug === req.params.slug);
+  if (!idea) return next();
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const canonical = `${baseUrl}/travel/${encodeURIComponent(idea.slug)}`;
+  return renderSeoPage(res, next, {
+    title: `${idea.title} — Family Travel (${idea.destination})`,
+    description: `${idea.duration} family trip to ${idea.destination}. ${idea.moneySavingTip}`,
+    canonical,
+    placename: idea.destination,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'TouristTrip',
+      name: idea.title,
+      description: idea.moneySavingTip,
+      url: canonical,
+    },
+    noscriptHtml: `<h1>${escapeHtml(idea.title)}</h1><p>${escapeHtml(idea.moneySavingTip)}</p>`,
+  });
+});
+
+app.get('/community/:slug', (req, res, next) => {
+  const post = (store.discussions || []).find((p) => p.slug === req.params.slug);
+  if (!post) return next();
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const canonical = `${baseUrl}/community/${encodeURIComponent(post.slug)}`;
+  return renderSeoPage(res, next, {
+    title: `${post.title} (${post.postcode} Discussion)`,
+    description: post.body.slice(0, 180),
+    canonical,
+    placename: post.postcode,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'DiscussionForumPosting',
+      headline: post.title,
+      text: post.body,
+      author: { '@type': 'Person', name: post.author },
+      datePublished: post.createdAt,
+      url: canonical,
+    },
+    noscriptHtml: `<h1>${escapeHtml(post.title)}</h1><p>${escapeHtml(post.body)}</p>`,
+  });
 });
 
 // Health check
@@ -544,18 +1036,14 @@ app.post('/api/auth/register', (req, res) => {
     return res.status(409).json({ error: 'An account with this email already exists. Try signing in instead.' });
   }
   const tier = ['free', 'plus', 'family_pro'].includes(membershipTier) ? membershipTier : 'free';
-  const validUserType = ['homeowner', 'tenant', 'local_trader', 'community_host'].includes(userType)
-    ? userType
-    : residencyType === 'tenant'
-    ? 'tenant'
-    : 'homeowner';
-  const resType = validUserType === 'tenant' ? 'tenant' : residencyType === 'tenant' ? 'tenant' : 'homeowner';
+  const validUserType = normalizeUserType(userType, false);
+  const resType = userType === 'tenant' || residencyType === 'tenant' ? 'tenant' : 'homeowner';
   const user = {
     id: makeId('usr'),
     name: cleanName,
     email: cleanEmail,
     passwordHash: hashPassword(rawPassword),
-    householdName: cleanString(householdName || `${cleanName.split(' ')[0]}'s Household`, 80),
+    householdName: cleanString(householdName || (validUserType === 'local_trader' ? `${cleanName} Trade Services` : `${cleanName.split(' ')[0]}'s Household`), 80),
     userType: validUserType,
     residencyType: resType,
     postcode: cleanString(postcode || store.profile.postcode, 16),
@@ -566,7 +1054,6 @@ app.post('/api/auth/register', (req, res) => {
     createdAt: new Date().toISOString(),
   };
   store.users.push(user);
-  // Sync active portal profile with newly registered user
   store.profile = {
     ...store.profile,
     memberName: user.name,
@@ -590,14 +1077,16 @@ app.post('/api/auth/login', (req, res) => {
   const user = store.users.find((u) => u.email.toLowerCase() === cleanEmail);
   if (!user || !verifyPassword(password || '', user.passwordHash)) {
     return res.status(401).json({
-      error: 'Invalid email or password. Try Homeowner: priya@home365.uk / home365demo or Trader: callum@thamesideheating.uk / traderdemo',
+      error: 'Invalid email or password. Try Home Member: priya@home365.uk / home365demo, Trader: callum@thamesideheating.uk / traderdemo, or Admin: admin@home365.uk / admin365demo',
     });
   }
+  const normalizedRole = normalizeUserType(user.userType, true);
+  user.userType = normalizedRole;
   store.profile = {
     ...store.profile,
     memberName: user.name,
     householdName: user.householdName,
-    userType: user.userType || user.residencyType || 'homeowner',
+    userType: normalizedRole,
     residencyType: user.residencyType || 'homeowner',
     postcode: user.postcode,
     town: user.town,
@@ -615,7 +1104,7 @@ app.post('/api/auth/logout', (_req, res) => {
   const defaultProfile = createInitialSeedData().profile;
   store.profile = {
     ...defaultProfile,
-    userType: 'homeowner',
+    userType: 'member',
     residencyType: 'homeowner',
     membershipTier: 'free',
     billingCycle: 'monthly',
@@ -627,16 +1116,13 @@ app.post('/api/auth/logout', (_req, res) => {
 // --- BOOTSTRAP ---
 app.get('/api/bootstrap', (req, res) => {
   const currentUser = sanitizeUser(getCurrentUser(req));
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
   const { users: _hiddenUsers, ...publicStore } = store;
   res.json({
     ...publicStore,
     currentUser,
-    stripeGateway: {
-      liveConfigured: Boolean(stripeClient),
-      publishableKeyConfigured: Boolean(process.env.STRIPE_PUBLISHABLE_KEY),
-      webhookConfigured: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
-      mode: stripeClient ? 'Stripe API Connected' : 'Stripe Test Sandbox (Ready for STRIPE_SECRET_KEY)',
-    },
+    seoSummary: getSitemapSummary(baseUrl),
+    stripeGateway: getStripeGatewayStatus(baseUrl),
     whatsappConfig: {
       cloudApiConfigured: Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID),
       mode:
@@ -652,11 +1138,11 @@ app.patch('/api/profile', (req, res) => {
   const { householdName, memberName, userType, residencyType, postcode, town, whatsappNumber } = req.body || {};
   if (householdName) store.profile.householdName = cleanString(householdName, 80);
   if (memberName) store.profile.memberName = cleanString(memberName, 60);
-  if (['homeowner', 'tenant', 'local_trader', 'community_host'].includes(userType)) {
-    store.profile.userType = userType;
-    if (userType === 'homeowner' || userType === 'tenant') {
-      store.profile.residencyType = userType;
-    }
+  const currentUser = getCurrentUser(req);
+  if (userType && currentUser?.userType !== 'admin') {
+    store.profile.userType = normalizeUserType(userType, false);
+    if (userType === 'tenant') store.profile.residencyType = 'tenant';
+    if (userType === 'homeowner') store.profile.residencyType = 'homeowner';
   }
   if (residencyType === 'homeowner' || residencyType === 'tenant') {
     store.profile.residencyType = residencyType;
@@ -664,11 +1150,12 @@ app.patch('/api/profile', (req, res) => {
   if (postcode) store.profile.postcode = cleanString(postcode, 16);
   if (town) store.profile.town = cleanString(town, 60);
   if (whatsappNumber) store.profile.whatsappNumber = cleanString(whatsappNumber, 24);
-  const currentUser = getCurrentUser(req);
   if (currentUser) {
     currentUser.householdName = store.profile.householdName;
     currentUser.name = store.profile.memberName;
-    currentUser.userType = store.profile.userType;
+    if (currentUser.userType !== 'admin') {
+      currentUser.userType = store.profile.userType;
+    }
     currentUser.residencyType = store.profile.residencyType;
     currentUser.postcode = store.profile.postcode;
     currentUser.town = store.profile.town;
@@ -881,6 +1368,7 @@ app.post('/api/deals', (req, res) => {
   if (!cleanTitle) return res.status(400).json({ error: 'Deal title is required.' });
   const deal = {
     id: makeId('deal'),
+    slug: makeUniqueSlug(store.deals, `${cleanTitle}-${brand || 'local'}`, 'deal'),
     title: cleanTitle,
     brand: cleanString(brand || 'Local Partner', 60),
     category: cleanString(category || 'Home & Garden', 40),
@@ -1142,6 +1630,7 @@ app.post('/api/listings', (req, res) => {
   const defaultImage = listingType === 'house' ? '/images/house-victorian.jpg' : '/images/car-ev-suv.jpg';
   const listing = {
     id: makeId('list'),
+    slug: makeUniqueSlug(store.listings, `${cleanTitle}-${location || store.profile.town}`, 'listing'),
     type: listingType,
     transaction: transaction === 'rent' ? 'rent' : 'sale',
     title: cleanTitle,
@@ -1216,6 +1705,7 @@ app.post('/api/services', (req, res) => {
   const price = Math.max(15, Math.round(Number(startingPrice) || 60));
   const service = {
     id: makeId('srv'),
+    slug: makeUniqueSlug(store.services, `${cleanBusiness}-${coverage || store.profile.town}`, 'trader'),
     businessName: cleanBusiness,
     providerName: cleanString(providerName || store.profile.memberName, 60),
     category: cleanString(category || 'Handyman & Maintenance', 50),
@@ -1641,6 +2131,7 @@ app.post('/api/events', (req, res) => {
   if (!cleanTitle) return res.status(400).json({ error: 'Event title is required.' });
   const event = {
     id: makeId('evt'),
+    slug: makeUniqueSlug(store.events, `${cleanTitle}-${location || store.profile.town}`, 'event'),
     title: cleanTitle,
     date: cleanString(date || '2027-01-15', 20),
     time: cleanString(time || '10:00 – 12:00', 30),
@@ -1678,6 +2169,7 @@ app.post('/api/travel-ideas', (req, res) => {
   if (!cleanTitle) return res.status(400).json({ error: 'Travel idea title is required.' });
   const idea = {
     id: makeId('trv'),
+    slug: makeUniqueSlug(store.travelIdeas, `${cleanTitle}-${destination || 'uk'}`, 'travel'),
     title: cleanTitle,
     destination: cleanString(destination || 'UK Countryside', 70),
     region: cleanString(region || 'UK Getaway', 40),
@@ -1717,6 +2209,7 @@ app.post('/api/discussions', (req, res) => {
   }
   const post = {
     id: makeId('disc'),
+    slug: makeUniqueSlug(store.discussions, `${cleanTitle}-${store.profile.postcode.split(' ')[0] || 'uk'}`, 'thread'),
     title: cleanTitle,
     category: cleanString(category || 'Local Recommendations', 50),
     author: cleanString(author || store.profile.memberName, 60),
@@ -1839,9 +2332,10 @@ app.post('/api/payments/create-checkout-session', async (req, res) => {
   const customerRole = user?.userType || store.profile.userType || 'homeowner';
   const baseUrl = `${req.protocol}://${req.get('host')}`;
 
-  if (stripeClient) {
+  const activeStripe = getStripeClient();
+  if (activeStripe) {
     try {
-      const session = await stripeClient.checkout.sessions.create({
+      const session = await activeStripe.checkout.sessions.create({
         mode: 'payment',
         payment_method_types: ['card'],
         customer_email: customerEmail,
@@ -1938,9 +2432,10 @@ app.post('/api/payments/verify-session', async (req, res) => {
   const { sessionId } = req.body || {};
   const payment = (store.payments || []).find((p) => p.sessionId === sessionId);
   if (!payment) return res.status(404).json({ error: 'Payment session not found.' });
-  if (stripeClient && !String(sessionId).startsWith('cs_test_local')) {
+  const activeStripe = getStripeClient();
+  if (activeStripe && !String(sessionId).startsWith('cs_test_local')) {
     try {
-      const session = await stripeClient.checkout.sessions.retrieve(sessionId);
+      const session = await activeStripe.checkout.sessions.retrieve(sessionId);
       if (session.payment_status === 'paid') {
         payment.status = 'succeeded';
         payment.paymentIntentId = typeof session.payment_intent === 'string' ? session.payment_intent : '';
@@ -1954,8 +2449,9 @@ app.post('/api/payments/verify-session', async (req, res) => {
   res.json({ payment, profile: store.profile });
 });
 
-// --- ADMIN STUDIO (FRONTEND CMS, USERS & STRIPE MANAGEMENT) ---
-app.get('/api/admin/overview', requireAdmin, (_req, res) => {
+// --- ADMIN STUDIO (FRONTEND CMS, USERS, STRIPE KEYS & AI CONTENT STUDIO) ---
+app.get('/api/admin/overview', requireAdmin, (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
   const payments = store.payments || [];
   const succeeded = payments.filter((p) => p.status === 'succeeded');
   const grossRevenue = Math.round(succeeded.reduce((s, p) => s + Number(p.amount || 0), 0) * 100) / 100;
@@ -1968,6 +2464,8 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
     frontendConfig: store.frontendConfig,
     membershipPlans: store.membershipPlans,
     payments,
+    stripeGateway: getStripeGatewayStatus(baseUrl),
+    sitemapSummary: getSitemapSummary(baseUrl),
     metrics: {
       totalUsers: store.users.length,
       grossRevenue,
@@ -1979,6 +2477,241 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
       dealsCount: (store.deals || []).length,
       guidesCount: (store.contentGuides || []).length,
     },
+  });
+});
+
+// Admin Stripe API Keys Management (stored securely in data/stripe-keys.json, never returning raw secret)
+app.get('/api/admin/stripe-keys', requireAdmin, (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  res.json(getStripeGatewayStatus(baseUrl));
+});
+
+app.post('/api/admin/stripe-keys', requireAdmin, (req, res) => {
+  const { publishableKey, secretKey, webhookSecret } = req.body || {};
+  const existing = readSavedStripeKeys();
+  const next = { ...existing };
+
+  if (publishableKey !== undefined) {
+    const cleanPk = cleanString(publishableKey, 160);
+    if (cleanPk && !/^pk_(test|live)_/.test(cleanPk)) {
+      return res.status(400).json({ error: 'Stripe Publishable Key must start with pk_test_ or pk_live_.' });
+    }
+    next.publishableKey = cleanPk;
+  }
+  if (secretKey !== undefined) {
+    const cleanSk = cleanString(secretKey, 160);
+    if (cleanSk && !/^(sk|rk)_(test|live)_/.test(cleanSk)) {
+      return res.status(400).json({ error: 'Stripe Secret Key must start with sk_test_, sk_live_, rk_test_, or rk_live_.' });
+    }
+    next.secretKey = cleanSk;
+  }
+  if (webhookSecret !== undefined) {
+    const cleanWh = cleanString(webhookSecret, 160);
+    if (cleanWh && !/^whsec_/.test(cleanWh)) {
+      return res.status(400).json({ error: 'Stripe Webhook Signing Secret must start with whsec_.' });
+    }
+    next.webhookSecret = cleanWh;
+  }
+  next.updatedAt = new Date().toISOString();
+  saveStripeKeysToDisk(next);
+  // Hot-refresh cached Stripe client immediately
+  cachedStripeSecret = '';
+  cachedStripeClient = null;
+  getStripeClient();
+
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  res.json({ ok: true, stripeGateway: getStripeGatewayStatus(baseUrl) });
+});
+
+app.post('/api/admin/stripe-keys/test', requireAdmin, async (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const status = getStripeGatewayStatus(baseUrl);
+  const client = getStripeClient();
+  if (!client) {
+    return res.json({
+      ok: true,
+      mode: 'sandbox',
+      message: 'No Stripe Secret Key configured yet — running in local Stripe Test Sandbox mode.',
+      stripeGateway: status,
+    });
+  }
+  try {
+    const balance = await client.balance.retrieve();
+    const currencies = (balance.available || []).map((b) => b.currency.toUpperCase()).join(', ') || 'GBP';
+    return res.json({
+      ok: true,
+      mode: status.keyMode,
+      message: `Stripe ${status.keyMode.toUpperCase()} API verified successfully! Active currencies: ${currencies}.`,
+      stripeGateway: status,
+    });
+  } catch (err) {
+    return res.status(200).json({
+      ok: false,
+      mode: status.keyMode,
+      message: `Key saved (${status.secretKeyMasked}), but live Stripe API check returned: ${
+        err instanceof Error ? err.message : 'Unable to reach api.stripe.com'
+      }`,
+      stripeGateway: status,
+    });
+  }
+});
+
+app.delete('/api/admin/stripe-keys', requireAdmin, (req, res) => {
+  try {
+    if (fs.existsSync(STRIPE_KEYS_FILE)) fs.unlinkSync(STRIPE_KEYS_FILE);
+  } catch {
+    // ignore
+  }
+  cachedStripeSecret = '';
+  cachedStripeClient = null;
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  res.json({ ok: true, stripeGateway: getStripeGatewayStatus(baseUrl) });
+});
+
+// Admin AI Content Studio (Generate useful SEO/GEO content + Publish & Auto-Index to Sitemap.xml)
+app.post('/api/admin/ai-content/generate', requireAdmin, async (req, res) => {
+  const { contentType, topic, region, postcode, audience, tone, customNotes } = req.body || {};
+  const generated = await generateAiContent({
+    contentType: ['guide', 'deal', 'event', 'travel', 'discussion'].includes(contentType) ? contentType : 'guide',
+    topic,
+    region: region || store.profile.town,
+    postcode: postcode || store.profile.postcode.split(' ')[0] || 'TW9',
+    audience,
+    tone,
+    customNotes,
+  });
+  res.json(generated);
+});
+
+app.post('/api/admin/ai-content/publish', requireAdmin, (req, res) => {
+  const { contentType, draft } = req.body || {};
+  if (!draft || typeof draft !== 'object') {
+    return res.status(400).json({ error: 'Content draft payload is required.' });
+  }
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const todayIso = new Date().toISOString().slice(0, 10);
+  let dedicatedPath = '/';
+  let item = null;
+
+  if (contentType === 'deal') {
+    const slug = makeUniqueSlug(store.deals, draft.slug || draft.title, 'deal');
+    item = {
+      id: makeId('deal'),
+      slug,
+      title: cleanString(draft.title || 'Exclusive Local Offer', 120),
+      brand: cleanString(draft.brand || 'Local Partner', 60),
+      category: cleanString(draft.category || 'Home & Services', 40),
+      discountBadge: cleanString(draft.discountBadge || '20% OFF', 24),
+      voucherCode: cleanString(draft.voucherCode || 'HOME365AI', 30).toUpperCase(),
+      memberTier: draft.memberTier === 'plus' ? 'plus' : 'free',
+      estimatedSaving: Math.max(5, Math.round(Number(draft.estimatedSaving) || 40)),
+      expiresAt: cleanString(draft.expiresAt || '2027-03-31', 20),
+      claims: 1,
+      summary: cleanString(draft.summary || '', 300),
+      terms: cleanString(draft.terms || 'Valid for Home365AI members.', 240),
+    };
+    store.deals.unshift(item);
+    dedicatedPath = `/deals/${slug}`;
+  } else if (contentType === 'event') {
+    const slug = makeUniqueSlug(store.events, draft.slug || draft.title, 'event');
+    item = {
+      id: makeId('evt'),
+      slug,
+      title: cleanString(draft.title || 'Neighbourhood Workshop', 110),
+      date: cleanString(draft.date || todayIso, 20),
+      time: cleanString(draft.time || '10:00 – 12:00', 30),
+      location: cleanString(draft.location || store.profile.town, 80),
+      scope: draft.scope === 'Family & Child' ? 'Family & Child' : 'Community',
+      host: cleanString(draft.host || 'Home365AI Editorial Team', 60),
+      attendees: 1,
+      rsvpStatus: 'going',
+      image: cleanString(draft.image || '/images/community-fair.jpg', 120),
+      description: cleanString(draft.description || '', 400),
+    };
+    store.events.unshift(item);
+    dedicatedPath = `/events/${slug}`;
+  } else if (contentType === 'travel') {
+    const slug = makeUniqueSlug(store.travelIdeas, draft.slug || draft.title, 'travel');
+    item = {
+      id: makeId('trv'),
+      slug,
+      title: cleanString(draft.title || 'UK Family Break', 110),
+      destination: cleanString(draft.destination || 'Surrey & Coast', 70),
+      region: cleanString(draft.region || 'UK Getaway', 50),
+      duration: cleanString(draft.duration || '2 Nights', 30),
+      bestSeason: cleanString(draft.bestSeason || 'Spring & Half-Term', 40),
+      estimatedBudget: Math.max(50, Math.round(Number(draft.estimatedBudget) || 295)),
+      kidAges: cleanString(draft.kidAges || 'Ages 4–13', 30),
+      travelTime: cleanString(draft.travelTime || '1h 45m', 60),
+      image: cleanString(draft.image || '/images/travel-cornwall.jpg', 120),
+      saved: true,
+      moneySavingTip: cleanString(draft.moneySavingTip || '', 300),
+      highlights: Array.isArray(draft.highlights)
+        ? draft.highlights.slice(0, 5).map((h) => cleanString(h, 140)).filter(Boolean)
+        : ['Family trails', 'Budget-friendly local dining'],
+    };
+    store.travelIdeas.unshift(item);
+    dedicatedPath = `/travel/${slug}`;
+  } else if (contentType === 'discussion') {
+    const slug = makeUniqueSlug(store.discussions, draft.slug || draft.title, 'thread');
+    item = {
+      id: makeId('disc'),
+      slug,
+      title: cleanString(draft.title || 'Local Community Q&A', 140),
+      category: cleanString(draft.category || 'Local Recommendations', 50),
+      author: req.adminUser?.name || 'Home365AI Admin',
+      postcode: cleanString(draft.postcode || 'TW9', 16),
+      createdAt: new Date().toISOString(),
+      upvotes: 1,
+      upvoted: true,
+      body: cleanString(draft.body || '', 1500),
+      replies: [],
+    };
+    store.discussions.unshift(item);
+    dedicatedPath = `/community/${slug}`;
+  } else {
+    const slug = makeUniqueSlug(store.contentGuides, draft.slug || draft.title, 'guide');
+    item = {
+      id: makeId('guide'),
+      slug,
+      title: cleanString(draft.title || 'UK Household Guide', 140),
+      category: cleanString(draft.category || 'Home Bills & Energy', 50),
+      audience: cleanString(draft.audience || 'Home Members', 50),
+      region: cleanString(draft.region || 'United Kingdom', 60),
+      readTime: cleanString(draft.readTime || '5 min read', 24),
+      updatedAt: todayIso,
+      author: cleanString(draft.author || 'Home365AI Editorial & AI Studio', 60),
+      metaDescription: cleanString(draft.metaDescription || draft.quickAnswer || draft.title, 220),
+      quickAnswer: cleanString(draft.quickAnswer || '', 600),
+      keyFacts: Array.isArray(draft.keyFacts)
+        ? draft.keyFacts.slice(0, 6).map((k) => cleanString(k, 220)).filter(Boolean)
+        : [],
+      sections: Array.isArray(draft.sections) && draft.sections.length > 0
+        ? draft.sections.slice(0, 6).map((s) => ({
+            heading: cleanString(s.heading, 120),
+            body: cleanString(s.body, 1800),
+          }))
+        : [{ heading: 'Practical Steps', body: cleanString(draft.quickAnswer || '', 1500) }],
+      faqs: Array.isArray(draft.faqs)
+        ? draft.faqs.slice(0, 5).map((f) => ({
+            question: cleanString(f.question, 180),
+            answer: cleanString(f.answer, 450),
+          }))
+        : [],
+    };
+    store.contentGuides.unshift(item);
+    dedicatedPath = `/guides/${slug}`;
+  }
+
+  persistStore();
+  const sitemapSummary = getSitemapSummary(baseUrl);
+  res.status(201).json({
+    ok: true,
+    contentType: contentType || 'guide',
+    item,
+    dedicatedPath,
+    dedicatedUrl: `${baseUrl}${dedicatedPath}`,
+    sitemapSummary,
   });
 });
 
@@ -2040,9 +2773,12 @@ app.patch('/api/admin/plans/:id', requireAdmin, (req, res) => {
 app.patch('/api/admin/users/:id', requireAdmin, (req, res) => {
   const user = store.users.find((u) => u.id === req.params.id);
   if (!user) return res.status(404).json({ error: 'User not found' });
-  const { userType, membershipTier } = req.body || {};
-  if (['homeowner', 'tenant', 'local_trader', 'community_host', 'admin'].includes(userType)) {
-    user.userType = userType;
+  const { userType, residencyType, membershipTier } = req.body || {};
+  if (userType) {
+    user.userType = normalizeUserType(userType, true);
+  }
+  if (residencyType === 'homeowner' || residencyType === 'tenant') {
+    user.residencyType = residencyType;
   }
   if (['free', 'plus', 'family_pro'].includes(membershipTier)) {
     user.membershipTier = membershipTier;
@@ -2055,9 +2791,10 @@ app.post('/api/admin/payments/:id/refund', requireAdmin, async (req, res) => {
   const payment = (store.payments || []).find((p) => p.id === req.params.id);
   if (!payment) return res.status(404).json({ error: 'Payment not found' });
   if (payment.status === 'refunded') return res.json(payment);
-  if (stripeClient && payment.paymentIntentId) {
+  const activeStripe = getStripeClient();
+  if (activeStripe && payment.paymentIntentId) {
     try {
-      await stripeClient.refunds.create({ payment_intent: payment.paymentIntentId });
+      await activeStripe.refunds.create({ payment_intent: payment.paymentIntentId });
     } catch (err) {
       return res.status(502).json({ error: err instanceof Error ? err.message : 'Stripe refund failed' });
     }
@@ -2075,6 +2812,8 @@ app.delete('/api/admin/content/:collection/:id', requireAdmin, (req, res) => {
     contentGuides: 'contentGuides',
     securityAlerts: 'securityAlerts',
     discussions: 'discussions',
+    events: 'events',
+    travelIdeas: 'travelIdeas',
   };
   const key = allowed[req.params.collection];
   if (!key || !Array.isArray(store[key])) {

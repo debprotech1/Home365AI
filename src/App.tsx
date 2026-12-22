@@ -57,10 +57,11 @@ interface ToastState {
 type HubId = 'overview' | 'money' | 'home_ops' | 'market' | 'family' | 'community' | 'admin';
 
 const USER_TYPE_LABELS: Record<UserType, string> = {
-  homeowner: 'Homeowner',
-  tenant: 'Tenant / Renter',
+  member: 'Home Member',
+  homeowner: 'Home Member',
+  tenant: 'Home Member',
   local_trader: 'Local Trader',
-  community_host: 'Community Host',
+  community_host: 'Home Member',
   admin: 'Admin',
 };
 
@@ -74,13 +75,32 @@ const THEME_PRESETS: Record<
   emerald: { brand: '#0b6b4f', hover: '#08523d', soft: '#e4f5ef', ink: '#08523d' },
 };
 
-function getInitialRoute(): { hub: HubId; sub: string; guideSlug: string | null } {
+function getInitialRoute(): { hub: HubId; sub: string; guideSlug: string | null; areaSlug: string | null } {
   const path = window.location.pathname || '/';
   if (path.startsWith('/guides/')) {
     const slug = decodeURIComponent(path.replace(/^\/guides\//, '').replace(/\/$/, ''));
-    return { hub: 'community', sub: 'content', guideSlug: slug || null };
+    return { hub: 'community', sub: 'content', guideSlug: slug || null, areaSlug: null };
   }
-  return { hub: 'overview', sub: 'overview', guideSlug: null };
+  if (path.startsWith('/areas/')) {
+    const slug = decodeURIComponent(path.replace(/^\/areas\//, '').replace(/\/$/, ''));
+    return { hub: 'overview', sub: 'overview', guideSlug: null, areaSlug: slug || null };
+  }
+  if (path.startsWith('/marketplace/')) {
+    return { hub: 'market', sub: 'marketplace', guideSlug: null, areaSlug: null };
+  }
+  if (path.startsWith('/traders/')) {
+    return { hub: 'market', sub: 'services', guideSlug: null, areaSlug: null };
+  }
+  if (path.startsWith('/deals/')) {
+    return { hub: 'money', sub: 'deals', guideSlug: null, areaSlug: null };
+  }
+  if (path.startsWith('/events/') || path.startsWith('/travel/')) {
+    return { hub: 'family', sub: 'family', guideSlug: null, areaSlug: null };
+  }
+  if (path.startsWith('/community/')) {
+    return { hub: 'community', sub: 'discussions', guideSlug: null, areaSlug: null };
+  }
+  return { hub: 'overview', sub: 'overview', guideSlug: null, areaSlug: null };
 }
 
 export default function App() {
@@ -88,13 +108,22 @@ export default function App() {
   const [data, setData] = useState<PortalData | null>(null);
   const [activeHub, setActiveHub] = useState<HubId>(initialRoute.hub);
   const [homeSub, setHomeSub] = useState<'overview' | 'agent'>('overview');
-  const [moneySub, setMoneySub] = useState<'bills' | 'deals' | 'membership'>('bills');
+  const [moneySub, setMoneySub] = useState<'bills' | 'deals' | 'membership'>(
+    initialRoute.sub === 'deals' ? 'deals' : 'bills'
+  );
   const [opsSub, setOpsSub] = useState<'calendar' | 'alerts'>('calendar');
-  const [marketSub, setMarketSub] = useState<'marketplace' | 'services'>('marketplace');
+  const [marketSub, setMarketSub] = useState<'marketplace' | 'services'>(
+    initialRoute.sub === 'services' ? 'services' : 'marketplace'
+  );
   const [communitySub, setCommunitySub] = useState<'neighbours' | 'whatsapp' | 'discussions' | 'content'>(
-    initialRoute.sub === 'content' ? 'content' : 'neighbours'
+    initialRoute.sub === 'content'
+      ? 'content'
+      : initialRoute.sub === 'discussions'
+      ? 'discussions'
+      : 'neighbours'
   );
   const [initialGuideSlug, setInitialGuideSlug] = useState<string | null>(initialRoute.guideSlug);
+  const [activeAreaSlug, setActiveAreaSlug] = useState<string | null>(initialRoute.areaSlug);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +136,8 @@ export default function App() {
   // Profile editor fields
   const [householdName, setHouseholdName] = useState('');
   const [memberName, setMemberName] = useState('');
-  const [userType, setUserType] = useState<UserType>('homeowner');
+  const [userType, setUserType] = useState<UserType>('member');
+  const [residencyType, setResidencyType] = useState<'homeowner' | 'tenant'>('homeowner');
   const [postcode, setPostcode] = useState('');
   const [town, setTown] = useState('');
   const [whatsappNumber, setWhatsappNumber] = useState('');
@@ -128,7 +158,8 @@ export default function App() {
       setData(payload);
       setHouseholdName(payload.profile.householdName);
       setMemberName(payload.profile.memberName);
-      setUserType(payload.profile.userType || payload.profile.residencyType || 'homeowner');
+      setUserType(payload.profile.userType || 'member');
+      setResidencyType(payload.profile.residencyType || 'homeowner');
       setPostcode(payload.profile.postcode);
       setTown(payload.profile.town);
       setWhatsappNumber(payload.profile.whatsappNumber);
@@ -185,8 +216,8 @@ export default function App() {
       body: JSON.stringify({
         householdName,
         memberName,
-        userType,
-        residencyType: userType === 'tenant' ? 'tenant' : 'homeowner',
+        userType: userType === 'local_trader' ? 'local_trader' : 'member',
+        residencyType,
         postcode,
         town,
         whatsappNumber,
@@ -194,7 +225,7 @@ export default function App() {
     });
     setShowProfileModal(false);
     await loadPortal();
-    showToast(`Profile updated (${USER_TYPE_LABELS[userType]}).`);
+    showToast(`Profile updated (${userType === 'local_trader' ? 'Local Trader' : 'Home Member'}).`);
   }
 
   async function handleLogout() {
@@ -560,11 +591,40 @@ export default function App() {
               </div>
 
               {homeSub === 'overview' ? (
-                <OverviewSection
-                  data={data}
-                  onNavigate={navigateTo}
-                  onOpenInviteFriends={() => setShowInviteModal(true)}
-                />
+                <>
+                  {activeAreaSlug && (data.geoAreas || []).find((a) => a.slug === activeAreaSlug) && (
+                    <section
+                      className="scheme-callout"
+                      style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 700, color: 'var(--ink-primary)' }}>
+                          {(data.geoAreas || []).find((a) => a.slug === activeAreaSlug)?.headline}
+                        </div>
+                        <div style={{ fontSize: '0.84rem', marginTop: 2 }}>
+                          {(data.geoAreas || []).find((a) => a.slug === activeAreaSlug)?.summary}
+                        </div>
+                      </div>
+                      <button
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          setActiveAreaSlug(null);
+                          window.history.replaceState(null, '', '/');
+                        }}
+                      >
+                        Back to All UK
+                      </button>
+                    </section>
+                  )}
+                  <OverviewSection
+                    data={data}
+                    onNavigate={navigateTo}
+                    onOpenInviteFriends={() => setShowInviteModal(true)}
+                    onOpenLogin={() => setAuthModalMode('login')}
+                    onRefresh={loadPortal}
+                    onToast={(m) => showToast(m)}
+                  />
+                </>
               ) : (
                 <AgentStudioSection
                   profile={data.profile}
@@ -845,6 +905,8 @@ export default function App() {
               {communitySub === 'content' && (
                 <ContentHubSection
                   guides={data.contentGuides || []}
+                  geoAreas={data.geoAreas || []}
+                  seoSummary={data.seoSummary}
                   initialSlug={initialGuideSlug}
                   onRefresh={loadPortal}
                   onToast={(m) => showToast(m)}
@@ -907,26 +969,36 @@ export default function App() {
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div>
-                <h2 className="section-heading">Account &amp; User Type Settings</h2>
-                <p className="section-meta">Switch your user type, household details, postcode, and WhatsApp number</p>
+                <h2 className="section-heading">Account &amp; Role Settings</h2>
+                <p className="section-meta">Simple user types: switch between Home Member (Own/Rent) and Local Trader</p>
               </div>
               <button className="btn btn-ghost" onClick={() => setShowProfileModal(false)}>
                 <X size={18} />
               </button>
             </div>
             <form className="form-grid" onSubmit={saveProfile}>
-              <div className="form-field full">
-                <label className="field-label" htmlFor="prof-usertype">User Type / Role</label>
+              <div className="form-field">
+                <label className="field-label" htmlFor="prof-usertype">Account Type</label>
                 <select
                   id="prof-usertype"
                   className="select"
-                  value={userType}
+                  value={userType === 'local_trader' ? 'local_trader' : 'member'}
                   onChange={(e) => setUserType(e.target.value as UserType)}
+                >
+                  <option value="member">Home Member (Household)</option>
+                  <option value="local_trader">Local Trader / Service Provider</option>
+                </select>
+              </div>
+              <div className="form-field">
+                <label className="field-label" htmlFor="prof-residency">Home Status (Savings)</label>
+                <select
+                  id="prof-residency"
+                  className="select"
+                  value={residencyType}
+                  onChange={(e) => setResidencyType(e.target.value as 'homeowner' | 'tenant')}
                 >
                   <option value="homeowner">Homeowner</option>
                   <option value="tenant">Tenant / Renter</option>
-                  <option value="local_trader">Local Trader / Service Provider</option>
-                  <option value="community_host">Community Organiser / Parent</option>
                 </select>
               </div>
               <div className="form-field">

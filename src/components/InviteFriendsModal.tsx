@@ -146,13 +146,11 @@ export function InviteFriendsModal({
             <select
               id="inv-role"
               className="select"
-              value={suggestedRole}
+              value={suggestedRole === 'local_trader' ? 'local_trader' : 'member'}
               onChange={(e) => setSuggestedRole(e.target.value as UserType)}
             >
-              <option value="homeowner">Homeowner</option>
-              <option value="tenant">Tenant / Renter</option>
+              <option value="member">Home Member (Homeowner or Tenant)</option>
               <option value="local_trader">Local Trader / Service Provider</option>
-              <option value="community_host">Community Organiser / Parent</option>
             </select>
           </div>
           <div className="form-field full">

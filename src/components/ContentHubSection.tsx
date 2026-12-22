@@ -10,10 +10,12 @@ import {
   X,
 } from 'lucide-react';
 import { apiRequest, formatShortDate } from '../lib/api';
-import type { ContentGuide } from '../types/portal';
+import type { ContentGuide, GeoArea, SeoSitemapSummary } from '../types/portal';
 
 interface ContentHubSectionProps {
   guides: ContentGuide[];
+  geoAreas?: GeoArea[];
+  seoSummary?: SeoSitemapSummary;
   initialSlug?: string | null;
   onRefresh: () => Promise<void>;
   onToast: (msg: string) => void;
@@ -21,6 +23,8 @@ interface ContentHubSectionProps {
 
 export function ContentHubSection({
   guides,
+  geoAreas = [],
+  seoSummary,
   initialSlug,
   onRefresh,
   onToast,
@@ -33,7 +37,7 @@ export function ContentHubSection({
   // Publish guide form
   const [title, setTitle] = useState('');
   const [newCat, setNewCat] = useState('Home Bills & Energy');
-  const [audience, setAudience] = useState('Homeowners & Tenants');
+  const [audience, setAudience] = useState('Home Members (Homeowners & Tenants)');
   const [region, setRegion] = useState('United Kingdom');
   const [quickAnswer, setQuickAnswer] = useState('');
   const [body, setBody] = useState('');
@@ -93,7 +97,7 @@ export function ContentHubSection({
     setFaqA('');
     await onRefresh();
     openGuide(created.slug);
-    onToast(`Published indexable SEO/GEO guide at /guides/${created.slug}.`);
+    onToast(`Published indexable SEO/GEO guide at /guides/${created.slug} — automatically added to sitemap.xml!`);
   }
 
   return (
@@ -102,12 +106,12 @@ export function ContentHubSection({
         <div>
           <h1 className="page-title">Guides &amp; Content Hub (SEO &amp; GEO Indexable)</h1>
           <p className="page-subtitle">
-            Structured UK homeowner, tenant, motoring, and family guides built with canonical URLs, XML sitemap, quick-answer summaries, and JSON-LD FAQ schema for search and AI engines.
+            Every guide, local area, listing, local trader, deal, event, travel idea, and Q&amp;A thread gets a dedicated canonical URL with JSON-LD schema and is added automatically to <span className="mono">/sitemap.xml</span>.
           </p>
         </div>
         <div className="header-actions">
           <a className="btn btn-secondary btn-sm" href="/sitemap.xml" target="_blank" rel="noopener noreferrer">
-            <Globe size={14} /> sitemap.xml
+            <Globe size={14} /> sitemap.xml ({seoSummary?.totalUrls || guides.length + 1} URLs)
           </a>
           <a className="btn btn-secondary btn-sm" href="/robots.txt" target="_blank" rel="noopener noreferrer">
             robots.txt
@@ -117,6 +121,26 @@ export function ContentHubSection({
           </button>
         </div>
       </div>
+
+      {geoAreas.length > 0 && (
+        <section className="surface surface-pad" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
+            Dedicated GEO Location Pages (Auto-Indexed in XML Sitemap):
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {geoAreas.map((area) => (
+              <a
+                key={area.id}
+                href={`/areas/${area.slug}`}
+                className="btn btn-secondary btn-sm mono"
+                style={{ fontSize: '0.76rem' }}
+              >
+                /areas/{area.slug} <ExternalLink size={11} />
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="filter-bar">
         <div className="segmented">

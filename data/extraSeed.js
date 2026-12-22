@@ -22,7 +22,7 @@ export function createDefaultUsers() {
       email: 'priya@home365.uk',
       passwordHash: hashPassword('home365demo'),
       householdName: 'The Patel-Morgan Household',
-      userType: 'homeowner',
+      userType: 'member',
       residencyType: 'homeowner',
       postcode: 'TW9 2AQ',
       town: 'Richmond, Surrey',
@@ -922,7 +922,7 @@ export function createDefaultPayments() {
       userId: 'usr-demo-1',
       customerName: 'Priya Patel',
       customerEmail: 'priya@home365.uk',
-      userType: 'homeowner',
+      userType: 'member',
       paymentType: 'listing_boost',
       itemTitle: 'Featured Gallery Boost (30 Days) — 3-Bed Victorian Family Home',
       amount: 19.99,
@@ -935,5 +935,59 @@ export function createDefaultPayments() {
     },
   ];
 }
+
+export function createDefaultGeoAreas() {
+  return [
+    {
+      id: 'geo-tw9',
+      slug: 'tw9-richmond',
+      postcode: 'TW9',
+      town: 'Richmond & Kew, Surrey',
+      region: 'Greater London / Surrey',
+      lat: 51.4613,
+      lng: -0.3037,
+      headline: 'Richmond & Kew (TW9) Home Savings, Local Traders & Community Hub',
+      summary: 'Compare energy bills, hire Gas Safe & NICEIC local pros, browse TW9 cars & Victorian homes, track ULEZ/council fines, and join verified Kew & Richmond neighbours.',
+      updatedAt: '2026-12-22',
+    },
+    {
+      id: 'geo-tw1',
+      slug: 'tw1-twickenham',
+      postcode: 'TW1',
+      town: 'Twickenham & St Margarets',
+      region: 'South West London',
+      lat: 51.4486,
+      lng: -0.3269,
+      headline: 'Twickenham & St Margarets (TW1) Household Hub, Deals & Vetted Pros',
+      summary: 'Local household bill checklists, trusted Twickenham electricians & heating engineers, family events, and direct neighbour referrals.',
+      updatedAt: '2026-12-22',
+    },
+    {
+      id: 'geo-sw15',
+      slug: 'sw15-putney',
+      postcode: 'SW15',
+      town: 'Putney & Barnes',
+      region: 'South West London',
+      lat: 51.4615,
+      lng: -0.2165,
+      headline: 'Putney & Barnes (SW15) Local Savings, Traders & Property Gallery',
+      summary: 'Tenant & homeowner bill savings, pre-expiry appliance warranty dispatch, local car/house listings, and SW15 neighbourhood alerts.',
+      updatedAt: '2026-12-22',
+    },
+    {
+      id: 'geo-kt1',
+      slug: 'kt1-kingston',
+      postcode: 'KT1',
+      town: 'Kingston upon Thames',
+      region: 'Surrey / Greater London',
+      lat: 51.4123,
+      lng: -0.3007,
+      headline: 'Kingston upon Thames (KT1) Home Bills, Local Services & Family Guide',
+      summary: 'Cut annual UK utility & council bills, discover family travel deals from KT1, and book accredited local tradespeople with refundable Stripe deposits.',
+      updatedAt: '2026-12-22',
+    },
+  ];
+}
+
 
 
