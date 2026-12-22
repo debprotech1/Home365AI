@@ -10,8 +10,10 @@ import {
   createDefaultContentGuides,
   createDefaultDeals,
   createDefaultFines,
+  createDefaultFriendInvites,
   createDefaultHouseWorks,
   createDefaultMembershipPlans,
+  createDefaultNeighbours,
   createDefaultSecurityAlerts,
   createDefaultTravelIdeas,
   createDefaultUsers,
@@ -52,6 +54,10 @@ function hydrateAndMigrate(rawStore) {
     parsed.profile = createInitialSeedData().profile;
     dirty = true;
   }
+  if (!parsed.profile.userType) {
+    parsed.profile.userType = parsed.profile.residencyType || 'homeowner';
+    dirty = true;
+  }
   if (!parsed.profile.residencyType) {
     parsed.profile.residencyType = 'homeowner';
     dirty = true;
@@ -71,6 +77,21 @@ function hydrateAndMigrate(rawStore) {
   if (!Array.isArray(parsed.users) || parsed.users.length === 0) {
     parsed.users = createDefaultUsers();
     dirty = true;
+  } else {
+    for (const u of parsed.users) {
+      if (!u.userType) {
+        u.userType = u.residencyType || 'homeowner';
+        dirty = true;
+      }
+    }
+    if (!parsed.users.some((u) => u.email === 'callum@thamesideheating.uk')) {
+      const defaults = createDefaultUsers();
+      const traderDemo = defaults.find((u) => u.email === 'callum@thamesideheating.uk');
+      if (traderDemo) {
+        parsed.users.push(traderDemo);
+        dirty = true;
+      }
+    }
   }
   if (!Array.isArray(parsed.membershipPlans) || parsed.membershipPlans.length === 0) {
     parsed.membershipPlans = createDefaultMembershipPlans();
@@ -108,6 +129,14 @@ function hydrateAndMigrate(rawStore) {
     parsed.childRewards = createDefaultChildRewards();
     dirty = true;
   }
+  if (!Array.isArray(parsed.neighbours) || parsed.neighbours.length === 0) {
+    parsed.neighbours = createDefaultNeighbours();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.friendInvites) || parsed.friendInvites.length === 0) {
+    parsed.friendInvites = createDefaultFriendInvites();
+    dirty = true;
+  }
 
   // Enrich listings with gallery photos
   if (Array.isArray(parsed.listings)) {
@@ -134,11 +163,15 @@ function hydrateAndMigrate(rawStore) {
     }
   }
 
-  // Enrich services with warrantyPartner badge
+  // Enrich services with warrantyPartner & acceptingJobs flags
   if (Array.isArray(parsed.services)) {
     for (const srv of parsed.services) {
       if (srv.warrantyPartner === undefined) {
         srv.warrantyPartner = srv.id === 'srv-1' || srv.id === 'srv-2';
+        dirty = true;
+      }
+      if (srv.acceptingJobs === undefined) {
+        srv.acceptingJobs = true;
         dirty = true;
       }
     }
@@ -255,6 +288,7 @@ function sanitizeUser(user) {
     name: user.name,
     email: user.email,
     householdName: user.householdName,
+    userType: user.userType || user.residencyType || 'homeowner',
     residencyType: user.residencyType || 'homeowner',
     postcode: user.postcode,
     town: user.town,
@@ -391,7 +425,7 @@ app.get('/api/auth/me', (req, res) => {
 });
 
 app.post('/api/auth/register', (req, res) => {
-  const { name, email, password, householdName, residencyType, postcode, town, whatsappNumber, membershipTier } =
+  const { name, email, password, householdName, userType, residencyType, postcode, town, whatsappNumber, membershipTier } =
     req.body || {};
   const cleanName = cleanString(name, 70);
   const cleanEmail = cleanString(email, 120).toLowerCase();
@@ -403,13 +437,19 @@ app.post('/api/auth/register', (req, res) => {
     return res.status(409).json({ error: 'An account with this email already exists. Try signing in instead.' });
   }
   const tier = ['free', 'plus', 'family_pro'].includes(membershipTier) ? membershipTier : 'free';
-  const resType = residencyType === 'tenant' ? 'tenant' : 'homeowner';
+  const validUserType = ['homeowner', 'tenant', 'local_trader', 'community_host'].includes(userType)
+    ? userType
+    : residencyType === 'tenant'
+    ? 'tenant'
+    : 'homeowner';
+  const resType = validUserType === 'tenant' ? 'tenant' : residencyType === 'tenant' ? 'tenant' : 'homeowner';
   const user = {
     id: makeId('usr'),
     name: cleanName,
     email: cleanEmail,
     passwordHash: hashPassword(rawPassword),
     householdName: cleanString(householdName || `${cleanName.split(' ')[0]}'s Household`, 80),
+    userType: validUserType,
     residencyType: resType,
     postcode: cleanString(postcode || store.profile.postcode, 16),
     town: cleanString(town || store.profile.town, 60),
@@ -424,6 +464,7 @@ app.post('/api/auth/register', (req, res) => {
     ...store.profile,
     memberName: user.name,
     householdName: user.householdName,
+    userType: user.userType,
     residencyType: user.residencyType,
     postcode: user.postcode,
     town: user.town,
@@ -441,12 +482,15 @@ app.post('/api/auth/login', (req, res) => {
   const cleanEmail = cleanString(email, 120).toLowerCase();
   const user = store.users.find((u) => u.email.toLowerCase() === cleanEmail);
   if (!user || !verifyPassword(password || '', user.passwordHash)) {
-    return res.status(401).json({ error: 'Invalid email or password. Try demo: priya@home365.uk / home365demo' });
+    return res.status(401).json({
+      error: 'Invalid email or password. Try Homeowner: priya@home365.uk / home365demo or Trader: callum@thamesideheating.uk / traderdemo',
+    });
   }
   store.profile = {
     ...store.profile,
     memberName: user.name,
     householdName: user.householdName,
+    userType: user.userType || user.residencyType || 'homeowner',
     residencyType: user.residencyType || 'homeowner',
     postcode: user.postcode,
     town: user.town,
@@ -461,6 +505,15 @@ app.post('/api/auth/login', (req, res) => {
 
 app.post('/api/auth/logout', (_req, res) => {
   clearSessionCookie(res);
+  const defaultProfile = createInitialSeedData().profile;
+  store.profile = {
+    ...defaultProfile,
+    userType: 'homeowner',
+    residencyType: 'homeowner',
+    membershipTier: 'free',
+    billingCycle: 'monthly',
+  };
+  persistStore();
   res.json({ ok: true });
 });
 
@@ -483,9 +536,15 @@ app.get('/api/bootstrap', (req, res) => {
 
 // Update household profile
 app.patch('/api/profile', (req, res) => {
-  const { householdName, memberName, residencyType, postcode, town, whatsappNumber } = req.body || {};
+  const { householdName, memberName, userType, residencyType, postcode, town, whatsappNumber } = req.body || {};
   if (householdName) store.profile.householdName = cleanString(householdName, 80);
   if (memberName) store.profile.memberName = cleanString(memberName, 60);
+  if (['homeowner', 'tenant', 'local_trader', 'community_host'].includes(userType)) {
+    store.profile.userType = userType;
+    if (userType === 'homeowner' || userType === 'tenant') {
+      store.profile.residencyType = userType;
+    }
+  }
   if (residencyType === 'homeowner' || residencyType === 'tenant') {
     store.profile.residencyType = residencyType;
   }
@@ -496,6 +555,7 @@ app.patch('/api/profile', (req, res) => {
   if (currentUser) {
     currentUser.householdName = store.profile.householdName;
     currentUser.name = store.profile.memberName;
+    currentUser.userType = store.profile.userType;
     currentUser.residencyType = store.profile.residencyType;
     currentUser.postcode = store.profile.postcode;
     currentUser.town = store.profile.town;
@@ -1055,6 +1115,7 @@ app.post('/api/services', (req, res) => {
     accreditation: cleanString(accreditation || 'Verified Local Pro', 80),
     whatsapp: cleanString(whatsapp || store.profile.whatsappNumber, 24),
     warrantyPartner: Boolean(warrantyPartner),
+    acceptingJobs: true,
     image: '/images/service-plumber.jpg',
     summary: cleanString(summary || 'Trusted local home specialist serving families across the neighbourhood.', 300),
     reviews: [],
@@ -1062,6 +1123,132 @@ app.post('/api/services', (req, res) => {
   store.services.unshift(service);
   persistStore();
   res.status(201).json(service);
+});
+
+app.patch('/api/services/:id', (req, res) => {
+  const service = store.services.find((s) => s.id === req.params.id);
+  if (!service) return res.status(404).json({ error: 'Service listing not found.' });
+  const { acceptingJobs, warrantyPartner, startingPrice, summary, responseTime } = req.body || {};
+  if (acceptingJobs !== undefined) service.acceptingJobs = Boolean(acceptingJobs);
+  if (warrantyPartner !== undefined) service.warrantyPartner = Boolean(warrantyPartner);
+  if (startingPrice !== undefined && Number.isFinite(Number(startingPrice)) && Number(startingPrice) >= 15) {
+    service.startingPrice = Math.round(Number(startingPrice));
+    service.priceUnit = `from £${service.startingPrice} / visit`;
+  }
+  if (summary) service.summary = cleanString(summary, 300);
+  if (responseTime) service.responseTime = cleanString(responseTime, 40);
+  persistStore();
+  res.json(service);
+});
+
+// --- INVITE FRIENDS TO HOME365AI ---
+app.post('/api/invites', (req, res) => {
+  const { friendName, contact, suggestedRole, note } = req.body || {};
+  const cleanName = cleanString(friendName, 70);
+  const cleanContact = cleanString(contact, 90);
+  if (!cleanName || !cleanContact) {
+    return res.status(400).json({ error: 'Friend name and WhatsApp/email contact are required.' });
+  }
+  const role = ['homeowner', 'tenant', 'local_trader', 'community_host'].includes(suggestedRole)
+    ? suggestedRole
+    : 'homeowner';
+  const inviteNote =
+    cleanString(note, 320) ||
+    `Hi ${cleanName}! Join me on Home365AI (${store.profile.town}) for home bills savings, vetted local traders, deals, and neighbourhood networking!`;
+  const invite = {
+    id: makeId('inv'),
+    friendName: cleanName,
+    contact: cleanContact,
+    suggestedRole: role,
+    note: inviteNote,
+    status: 'sent',
+    sentAt: new Date().toISOString().slice(0, 10),
+  };
+  store.friendInvites.unshift(invite);
+  const waLink = buildWaLink(cleanContact.includes('@') ? '' : cleanContact, inviteNote);
+  persistStore();
+  res.status(201).json({ invite, waLink });
+});
+
+app.patch('/api/invites/:id', (req, res) => {
+  const invite = store.friendInvites.find((i) => i.id === req.params.id);
+  if (!invite) return res.status(404).json({ error: 'Invite not found' });
+  if (['sent', 'joined'].includes(req.body?.status)) {
+    invite.status = req.body.status;
+  }
+  persistStore();
+  res.json(invite);
+});
+
+// --- PEOPLE NEXT DOOR & SOCIAL NETWORKING ---
+app.post('/api/neighbours', (req, res) => {
+  const { name, street, postcode, userType, roleLabel, bio, interests, whatsapp } = req.body || {};
+  const cleanName = cleanString(name, 70);
+  if (!cleanName) return res.status(400).json({ error: 'Neighbour name is required.' });
+  const uType = ['homeowner', 'tenant', 'local_trader', 'community_host'].includes(userType)
+    ? userType
+    : 'homeowner';
+  const neighbour = {
+    id: makeId('nbr'),
+    name: cleanName,
+    street: cleanString(street || store.profile.town, 70),
+    postcode: cleanString(postcode || store.profile.postcode, 16),
+    distance: '0.1 mi away',
+    userType: uType,
+    roleLabel: cleanString(roleLabel || 'Local Neighbour', 60),
+    bio: cleanString(bio || 'Happy to connect with neighbours for social meetups and local tips.', 320),
+    interests: Array.isArray(interests)
+      ? interests.map((x) => cleanString(x, 32)).filter(Boolean)
+      : String(interests || 'Local Social,Coffee Mornings')
+          .split(',')
+          .map((x) => cleanString(x, 32))
+          .filter(Boolean),
+    whatsapp: cleanString(whatsapp || store.profile.whatsappNumber, 24),
+    mutualCount: 1,
+    connectionStatus: 'connected',
+    inviteNote: 'Listed on People Next Door.',
+  };
+  store.neighbours.unshift(neighbour);
+  persistStore();
+  res.status(201).json(neighbour);
+});
+
+app.post('/api/neighbours/:id/connect', (req, res) => {
+  const neighbour = store.neighbours.find((n) => n.id === req.params.id);
+  if (!neighbour) return res.status(404).json({ error: 'Neighbour not found' });
+  neighbour.connectionStatus = 'outgoing';
+  neighbour.inviteNote =
+    cleanString(req.body?.note, 280) ||
+    `Hi ${neighbour.name}! I live nearby in ${store.profile.postcode} and would love to connect on Home365AI.`;
+  persistStore();
+  res.json(neighbour);
+});
+
+app.post('/api/neighbours/:id/respond', (req, res) => {
+  const neighbour = store.neighbours.find((n) => n.id === req.params.id);
+  if (!neighbour) return res.status(404).json({ error: 'Neighbour not found' });
+  const action = req.body?.action;
+  if (action === 'accept') {
+    neighbour.connectionStatus = 'connected';
+    neighbour.mutualCount = (neighbour.mutualCount || 0) + 1;
+    // Also ensure accepted neighbour is easily reachable in WhatsApp contacts
+    if (!store.whatsappContacts.some((c) => c.phone === neighbour.whatsapp)) {
+      store.whatsappContacts.unshift({
+        id: makeId('wa-c'),
+        name: `${neighbour.name} (Neighbour)`,
+        role: neighbour.roleLabel,
+        phone: neighbour.whatsapp,
+        group: false,
+        tags: ['Neighbour', 'Social'],
+      });
+    }
+  } else if (action === 'decline' || action === 'remove') {
+    neighbour.connectionStatus = 'none';
+  } else {
+    return res.status(400).json({ error: 'Invalid response action.' });
+  }
+  persistStore();
+  res.json(neighbour);
 });
 
 app.post('/api/bookings', (req, res) => {

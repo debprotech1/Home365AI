@@ -15,12 +15,14 @@ import type { PortalData, PortalTab } from '../types/portal';
 interface OverviewSectionProps {
   data: PortalData;
   onNavigate: (tab: PortalTab) => void;
+  onOpenInviteFriends?: () => void;
 }
 
-export function OverviewSection({ data, onNavigate }: OverviewSectionProps) {
+export function OverviewSection({ data, onNavigate, onOpenInviteFriends }: OverviewSectionProps) {
   const monthlyBills = data.bills.reduce((sum, b) => sum + b.monthlyAmount, 0);
   const dueOrOverdue = data.bills.filter((b) => b.status !== 'paid');
   const residency = data.profile.residencyType || 'homeowner';
+  const incomingNeighbourInvites = (data.neighbours || []).filter((n) => n.connectionStatus === 'incoming').length;
   const matchingAreas = (data.savingAreas || []).filter(
     (a) => a.audience === residency || a.audience === 'both'
   );
@@ -51,30 +53,38 @@ export function OverviewSection({ data, onNavigate }: OverviewSectionProps) {
               {data.profile.householdName} • {data.profile.postcode}
             </span>
             <span className={`badge ${residency === 'tenant' ? 'badge-tenant' : 'badge-warm'}`}>
-              {residency === 'tenant' ? 'Tenant / Renter Mode' : 'Homeowner Mode'}
+              {data.profile.userType === 'local_trader'
+                ? 'Local Trader Mode'
+                : data.profile.userType === 'community_host'
+                ? 'Community Host Mode'
+                : residency === 'tenant'
+                ? 'Tenant / Renter Mode'
+                : 'Homeowner Mode'}
             </span>
           </div>
           <h1 className="page-title">Everything for home, family, and neighbourhood in one calm place.</h1>
           <p className="page-subtitle">
-            Track monthly bills and tailored homeowner or tenant savings, buy or sell cars and homes directly, book vetted local
-            tradespeople, coordinate on WhatsApp, and keep children’s schedules and community events organised.
+            Track monthly bills and tailored savings, list or hire vetted local traders, connect with people next door,
+            scan warranties, avoid fines, and invite friends to your local hub.
           </p>
           <div className="header-actions" style={{ marginTop: 6 }}>
             <button id="overview-go-bills" className="btn btn-primary" onClick={() => onNavigate('bills')}>
               <PiggyBank size={16} />
               Review {formatGBP(potentialSavings)} Savings
             </button>
-            <button id="overview-go-calendar" className="btn btn-secondary" onClick={() => onNavigate('calendar')}>
-              <Calendar size={16} />
-              Calendar &amp; Warranties
+            <button id="overview-go-neighbours" className="btn btn-secondary" onClick={() => onNavigate('neighbours')}>
+              People Next Door {incomingNeighbourInvites > 0 ? `(${incomingNeighbourInvites} invites)` : ''}
             </button>
-            <button id="overview-go-alerts" className="btn btn-secondary" onClick={() => onNavigate('alerts')}>
-              Safety &amp; Fines ({(data.fines || []).filter((f) => f.status !== 'resolved').length})
+            <button id="overview-go-services" className="btn btn-secondary" onClick={() => onNavigate('services')}>
+              <Wrench size={16} />
+              Local Traders
             </button>
-            <button id="overview-go-whatsapp" className="btn btn-whatsapp-soft" onClick={() => onNavigate('whatsapp')}>
-              <MessageCircle size={16} />
-              WhatsApp Hub
-            </button>
+            {onOpenInviteFriends && (
+              <button id="overview-invite-friends" className="btn btn-whatsapp-soft" onClick={onOpenInviteFriends}>
+                <MessageCircle size={16} />
+                Invite Friends
+              </button>
+            )}
           </div>
         </div>
         <div className="hero-editorial-media">

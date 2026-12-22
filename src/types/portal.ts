@@ -1,6 +1,9 @@
+export type UserType = 'homeowner' | 'tenant' | 'local_trader' | 'community_host';
+
 export interface HouseholdProfile {
   householdName: string;
   memberName: string;
+  userType: UserType;
   residencyType: 'homeowner' | 'tenant';
   postcode: string;
   town: string;
@@ -15,6 +18,7 @@ export interface AuthUser {
   name: string;
   email: string;
   householdName: string;
+  userType: UserType;
   residencyType: 'homeowner' | 'tenant';
   postcode: string;
   town: string;
@@ -22,6 +26,32 @@ export interface AuthUser {
   membershipTier: 'free' | 'plus' | 'family_pro';
   billingCycle: 'monthly' | 'annual';
   createdAt: string;
+}
+
+export interface NeighbourProfile {
+  id: string;
+  name: string;
+  street: string;
+  postcode: string;
+  distance: string;
+  userType: UserType;
+  roleLabel: string;
+  bio: string;
+  interests: string[];
+  whatsapp: string;
+  mutualCount: number;
+  connectionStatus: 'none' | 'incoming' | 'outgoing' | 'connected';
+  inviteNote: string;
+}
+
+export interface FriendInvite {
+  id: string;
+  friendName: string;
+  contact: string;
+  suggestedRole: UserType;
+  note: string;
+  status: 'sent' | 'joined';
+  sentAt: string;
 }
 
 export interface MembershipPlan {
@@ -132,6 +162,7 @@ export interface ServiceProvider {
   accreditation: string;
   whatsapp: string;
   warrantyPartner?: boolean;
+  acceptingJobs?: boolean;
   image: string;
   summary: string;
   reviews: ServiceReview[];
@@ -388,6 +419,8 @@ export interface PortalData {
   tasks: HomeTask[];
   events: PortalEvent[];
   discussions: DiscussionPost[];
+  neighbours: NeighbourProfile[];
+  friendInvites: FriendInvite[];
   whatsappConfig: {
     cloudApiConfigured: boolean;
     mode: string;
@@ -396,6 +429,11 @@ export interface PortalData {
 
 export type PortalTab =
   | 'overview'
+  | 'money'
+  | 'home_ops'
+  | 'market'
+  | 'family'
+  | 'community'
   | 'bills'
   | 'calendar'
   | 'alerts'
@@ -403,7 +441,7 @@ export type PortalTab =
   | 'services'
   | 'deals'
   | 'membership'
-  | 'family'
   | 'content'
   | 'whatsapp'
-  | 'discussions';
+  | 'discussions'
+  | 'neighbours';

@@ -5,6 +5,7 @@ import {
   CalendarHeart,
   Car,
   Crown,
+  Gift,
   Home,
   LayoutGrid,
   LogIn,
@@ -16,8 +17,10 @@ import {
   PiggyBank,
   Settings,
   ShieldAlert,
+  Store,
   Tag,
   UserPlus,
+  Users,
   Wrench,
   X,
 } from 'lucide-react';
@@ -34,38 +37,56 @@ import { FamilyEventsSection } from './components/FamilyEventsSection';
 import { ContentHubSection } from './components/ContentHubSection';
 import { WhatsAppHubSection } from './components/WhatsAppHubSection';
 import { DiscussionSection } from './components/DiscussionSection';
+import { NeighboursSection } from './components/NeighboursSection';
 import { AuthModal } from './components/AuthModal';
-import type { PortalData, PortalTab } from './types/portal';
+import { InviteFriendsModal } from './components/InviteFriendsModal';
+import type { PortalData, PortalTab, UserType } from './types/portal';
 
 interface ToastState {
   message: string;
   link?: { label: string; href: string };
 }
 
-function getInitialRoute(): { tab: PortalTab; guideSlug: string | null } {
+type HubId = 'overview' | 'money' | 'home_ops' | 'market' | 'family' | 'community';
+
+const USER_TYPE_LABELS: Record<UserType, string> = {
+  homeowner: 'Homeowner',
+  tenant: 'Tenant / Renter',
+  local_trader: 'Local Trader',
+  community_host: 'Community Host',
+};
+
+function getInitialRoute(): { hub: HubId; sub: string; guideSlug: string | null } {
   const path = window.location.pathname || '/';
   if (path.startsWith('/guides/')) {
     const slug = decodeURIComponent(path.replace(/^\/guides\//, '').replace(/\/$/, ''));
-    return { tab: 'content', guideSlug: slug || null };
+    return { hub: 'community', sub: 'content', guideSlug: slug || null };
   }
-  return { tab: 'overview', guideSlug: null };
+  return { hub: 'overview', sub: 'overview', guideSlug: null };
 }
 
 export default function App() {
   const initialRoute = getInitialRoute();
   const [data, setData] = useState<PortalData | null>(null);
-  const [activeTab, setActiveTab] = useState<PortalTab>(initialRoute.tab);
+  const [activeHub, setActiveHub] = useState<HubId>(initialRoute.hub);
+  const [moneySub, setMoneySub] = useState<'bills' | 'deals' | 'membership'>('bills');
+  const [opsSub, setOpsSub] = useState<'calendar' | 'alerts'>('calendar');
+  const [marketSub, setMarketSub] = useState<'marketplace' | 'services'>('marketplace');
+  const [communitySub, setCommunitySub] = useState<'neighbours' | 'whatsapp' | 'discussions' | 'content'>(
+    initialRoute.sub === 'content' ? 'content' : 'neighbours'
+  );
   const [initialGuideSlug, setInitialGuideSlug] = useState<string | null>(initialRoute.guideSlug);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showInviteModal, setShowInviteModal] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | null>(null);
 
   // Profile editor fields
   const [householdName, setHouseholdName] = useState('');
   const [memberName, setMemberName] = useState('');
-  const [residencyType, setResidencyType] = useState<'homeowner' | 'tenant'>('homeowner');
+  const [userType, setUserType] = useState<UserType>('homeowner');
   const [postcode, setPostcode] = useState('');
   const [town, setTown] = useState('');
   const [whatsappNumber, setWhatsappNumber] = useState('');
@@ -86,7 +107,7 @@ export default function App() {
       setData(payload);
       setHouseholdName(payload.profile.householdName);
       setMemberName(payload.profile.memberName);
-      setResidencyType(payload.profile.residencyType || 'homeowner');
+      setUserType(payload.profile.userType || payload.profile.residencyType || 'homeowner');
       setPostcode(payload.profile.postcode);
       setTown(payload.profile.town);
       setWhatsappNumber(payload.profile.whatsappNumber);
@@ -104,11 +125,19 @@ export default function App() {
     e.preventDefault();
     await apiRequest('/api/profile', {
       method: 'PATCH',
-      body: JSON.stringify({ householdName, memberName, residencyType, postcode, town, whatsappNumber }),
+      body: JSON.stringify({
+        householdName,
+        memberName,
+        userType,
+        residencyType: userType === 'tenant' ? 'tenant' : 'homeowner',
+        postcode,
+        town,
+        whatsappNumber,
+      }),
     });
     setShowProfileModal(false);
     await loadPortal();
-    showToast('Household profile updated.');
+    showToast(`Profile updated (${USER_TYPE_LABELS[userType]}).`);
   }
 
   async function handleLogout() {
@@ -117,10 +146,48 @@ export default function App() {
     showToast('Signed out of your account.');
   }
 
-  function navigateTo(tab: PortalTab) {
-    setActiveTab(tab);
+  function navigateTo(target: PortalTab) {
     setSidebarOpen(false);
-    if (tab !== 'content' && window.location.pathname.startsWith('/guides/') && window.history?.replaceState) {
+    if (target === 'overview') {
+      setActiveHub('overview');
+    } else if (target === 'money' || target === 'bills') {
+      setActiveHub('money');
+      setMoneySub('bills');
+    } else if (target === 'deals') {
+      setActiveHub('money');
+      setMoneySub('deals');
+    } else if (target === 'membership') {
+      setActiveHub('money');
+      setMoneySub('membership');
+    } else if (target === 'home_ops' || target === 'calendar') {
+      setActiveHub('home_ops');
+      setOpsSub('calendar');
+    } else if (target === 'alerts') {
+      setActiveHub('home_ops');
+      setOpsSub('alerts');
+    } else if (target === 'market' || target === 'marketplace') {
+      setActiveHub('market');
+      setMarketSub('marketplace');
+    } else if (target === 'services') {
+      setActiveHub('market');
+      setMarketSub('services');
+    } else if (target === 'family') {
+      setActiveHub('family');
+    } else if (target === 'community' || target === 'neighbours') {
+      setActiveHub('community');
+      setCommunitySub('neighbours');
+    } else if (target === 'whatsapp') {
+      setActiveHub('community');
+      setCommunitySub('whatsapp');
+    } else if (target === 'discussions') {
+      setActiveHub('community');
+      setCommunitySub('discussions');
+    } else if (target === 'content') {
+      setActiveHub('community');
+      setCommunitySub('content');
+    }
+
+    if (target !== 'content' && window.location.pathname.startsWith('/guides/') && window.history?.replaceState) {
       window.history.replaceState(null, '', '/');
       setInitialGuideSlug(null);
     }
@@ -150,96 +217,58 @@ export default function App() {
     );
   }
 
-  const navGroups: {
-    groupLabel: string;
-    items: { id: PortalTab; label: string; icon: typeof LayoutGrid; badge?: string | number }[];
+  const incomingNeighbours = (data.neighbours || []).filter((n) => n.connectionStatus === 'incoming').length;
+  const openFines = (data.fines || []).filter((f) => f.status !== 'resolved').length;
+  const activeRole: UserType = data.profile.userType || data.profile.residencyType || 'homeowner';
+
+  // Simplified 6-item primary navigation
+  const primaryNav: {
+    id: HubId;
+    label: string;
+    subtitle: string;
+    icon: typeof LayoutGrid;
+    badge?: string | number;
   }[] = [
     {
-      groupLabel: 'My Home & Savings',
-      items: [
-        { id: 'overview', label: 'Home Hub', icon: LayoutGrid },
-        {
-          id: 'bills',
-          label: 'Bills & Money Savings',
-          icon: PiggyBank,
-          badge: data.savingAreas?.length || 0,
-        },
-        {
-          id: 'calendar',
-          label: 'Calendar & Warranties',
-          icon: CalendarClock,
-          badge: data.warranties?.length || 0,
-        },
-        {
-          id: 'alerts',
-          label: 'Safety & Fines Alerts',
-          icon: ShieldAlert,
-          badge: (data.fines || []).filter((f) => f.status !== 'resolved').length,
-        },
-      ],
+      id: 'overview',
+      label: 'Home Hub',
+      subtitle: 'Overview & quick actions',
+      icon: LayoutGrid,
     },
     {
-      groupLabel: 'Marketplace & Perks',
-      items: [
-        {
-          id: 'marketplace',
-          label: 'Cars & Homes Gallery',
-          icon: Car,
-          badge: data.listings.length,
-        },
-        {
-          id: 'services',
-          label: 'Home Services',
-          icon: Wrench,
-          badge: data.services.length,
-        },
-        {
-          id: 'deals',
-          label: 'Deals & Vouchers',
-          icon: Tag,
-          badge: data.deals?.length || 0,
-        },
-        {
-          id: 'membership',
-          label: 'Membership Plans',
-          icon: Crown,
-          badge:
-            data.profile.membershipTier === 'family_pro'
-              ? 'Pro'
-              : data.profile.membershipTier === 'plus'
-              ? 'Plus'
-              : 'Free',
-        },
-      ],
+      id: 'money',
+      label: 'Bills, Savings & Deals',
+      subtitle: 'Savings, vouchers & plans',
+      icon: PiggyBank,
+      badge: (data.deals || []).length,
     },
     {
-      groupLabel: 'Family, Guides & Community',
-      items: [
-        {
-          id: 'family',
-          label: 'Kids, Travel & Events',
-          icon: CalendarHeart,
-          badge: data.children.length,
-        },
-        {
-          id: 'content',
-          label: 'Guides Hub (SEO/GEO)',
-          icon: BookOpen,
-          badge: data.contentGuides?.length || 0,
-        },
-        {
-          id: 'whatsapp',
-          label: 'WhatsApp Hub',
-          icon: MessageCircle,
-          badge: data.whatsappMessages.length,
-        },
-        {
-          id: 'discussions',
-          label: 'Discussion Board',
-          icon: MessagesSquare,
-          badge: data.discussions.length,
-        },
-      ],
+      id: 'home_ops',
+      label: 'Calendar & Safety',
+      subtitle: 'Warranties, fines & alerts',
+      icon: CalendarClock,
+      badge: openFines,
+    },
+    {
+      id: 'market',
+      label: 'Marketplace & Traders',
+      subtitle: 'Cars, homes & local pros',
+      icon: Store,
+      badge: data.listings.length + data.services.length,
+    },
+    {
+      id: 'family',
+      label: 'Family, Kids & Travel',
+      subtitle: 'Points, trips & events',
+      icon: CalendarHeart,
+      badge: data.children.length,
+    },
+    {
+      id: 'community',
+      label: 'Neighbours & Social',
+      subtitle: 'Next door, WhatsApp & guides',
+      icon: Users,
+      badge: incomingNeighbours > 0 ? `${incomingNeighbours} new` : (data.neighbours || []).length,
     },
   ];
 
@@ -254,50 +283,61 @@ export default function App() {
     data.profile.membershipTier === 'family_pro'
       ? 'Family Pro'
       : data.profile.membershipTier === 'plus'
-      ? 'Plus Member'
-      : 'Free Plan';
+      ? 'Plus'
+      : 'Free';
 
   return (
     <div className="app-shell">
       {sidebarOpen && <div className="sidebar-scrim" onClick={() => setSidebarOpen(false)} />}
 
-      <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Portal navigation">
+      <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Primary navigation">
         <div className="brand-lockup">
           <div className="brand-mark">
             <Home size={20} />
           </div>
           <div>
             <div className="brand-name">Home365AI</div>
-            <div className="brand-tagline">Household &amp; Community</div>
+            <div className="brand-tagline">Home, Traders &amp; Neighbours</div>
           </div>
         </div>
 
-        {navGroups.map((group) => (
-          <div key={group.groupLabel}>
-            <div className="nav-group-label">{group.groupLabel}</div>
-            <nav className="nav-list">
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.id}
-                    id={`nav-${item.id}`}
-                    className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
-                    onClick={() => navigateTo(item.id)}
-                  >
-                    <span className="nav-item-left">
-                      <Icon size={17} />
-                      <span>{item.label}</span>
+        <nav className="nav-list" style={{ gap: 6 }}>
+          {primaryNav.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeHub === item.id;
+            return (
+              <button
+                key={item.id}
+                id={`nav-${item.id}`}
+                className={`nav-item ${isActive ? 'active' : ''}`}
+                style={{ padding: '11px 12px', alignItems: 'center' }}
+                onClick={() => navigateTo(item.id)}
+              >
+                <span className="nav-item-left" style={{ alignItems: 'flex-start' }}>
+                  <Icon size={18} style={{ marginTop: 2, flexShrink: 0 }} />
+                  <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
+                    <span>{item.label}</span>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 400, color: 'var(--ink-tertiary)', marginTop: 2 }}>
+                      {item.subtitle}
                     </span>
-                    {item.badge !== undefined && <span className="nav-badge">{item.badge}</span>}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-        ))}
+                  </span>
+                </span>
+                {item.badge !== undefined && <span className="nav-badge">{item.badge}</span>}
+              </button>
+            );
+          })}
+        </nav>
 
-        <div className="sidebar-footer">
+        <div className="sidebar-footer" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <button
+            id="sidebar-invite-friends-btn"
+            className="btn btn-whatsapp-soft btn-sm"
+            style={{ width: '100%' }}
+            onClick={() => setShowInviteModal(true)}
+          >
+            <Gift size={14} /> Invite Friends to Home365AI
+          </button>
+
           <button
             id="edit-household-btn"
             className="household-card"
@@ -307,7 +347,7 @@ export default function App() {
             <div style={{ minWidth: 0, flex: 1 }}>
               <div className="household-title">{data.profile.memberName}</div>
               <div className="household-meta">
-                {tierLabel} • {data.profile.postcode}
+                {USER_TYPE_LABELS[activeRole]} • {tierLabel}
               </div>
             </div>
             <Settings size={15} color="var(--ink-tertiary)" />
@@ -328,20 +368,14 @@ export default function App() {
             <div className="topbar-location">
               <MapPin size={15} color="var(--brand)" />
               <span>
-                {data.profile.householdName} • {data.profile.town} ({data.profile.postcode})
+                {data.profile.householdName} • {data.profile.postcode}
               </span>
+              <span className="badge badge-neutral">{USER_TYPE_LABELS[activeRole]}</span>
             </div>
           </div>
           <div className="topbar-actions">
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={() => navigateTo('membership')}
-              title="Manage Membership Plan"
-            >
-              <Crown size={14} color="var(--accent-warm)" /> {tierLabel}
-            </button>
-            <button className="btn btn-whatsapp-soft btn-sm" onClick={() => navigateTo('whatsapp')}>
-              <MessageCircle size={15} /> WhatsApp
+            <button id="topbar-invite-btn" className="btn btn-whatsapp-soft btn-sm" onClick={() => setShowInviteModal(true)}>
+              <UserPlus size={14} /> Invite Friends
             </button>
             {data.currentUser ? (
               <>
@@ -364,74 +398,176 @@ export default function App() {
         </header>
 
         <main className="page-content">
-          {activeTab === 'overview' && <OverviewSection data={data} onNavigate={navigateTo} />}
-          {activeTab === 'bills' && (
-            <BillsSavingsSection
-              profile={data.profile}
-              bills={data.bills}
-              goals={data.savingsGoals}
-              tips={data.savingsTips}
-              savingAreas={data.savingAreas || []}
-              onRefresh={loadPortal}
-              onToast={(m) => showToast(m)}
-            />
-          )}
-          {activeTab === 'calendar' && (
-            <CalendarWarrantiesSection
-              bills={data.bills}
-              houseWorks={data.houseWorks || []}
-              bookings={data.bookings}
-              warranties={data.warranties || []}
-              fines={data.fines || []}
-              events={data.events}
-              services={data.services}
-              onRefresh={loadPortal}
-              onToast={showToast}
-            />
-          )}
-          {activeTab === 'alerts' && (
-            <AlertsFinesSection
-              securityAlerts={data.securityAlerts || []}
-              fines={data.fines || []}
-              postcode={data.profile.postcode}
-              onRefresh={loadPortal}
-              onToast={(m) => showToast(m)}
-            />
-          )}
-          {activeTab === 'marketplace' && (
-            <MarketplaceSection
-              listings={data.listings}
-              onRefresh={loadPortal}
-              onToast={showToast}
-            />
-          )}
-          {activeTab === 'services' && (
-            <ServicesSection
-              services={data.services}
-              bookings={data.bookings}
-              postcode={data.profile.postcode}
-              onRefresh={loadPortal}
-              onToast={showToast}
-            />
-          )}
-          {activeTab === 'deals' && (
-            <DealsSection
-              deals={data.deals || []}
-              profile={data.profile}
-              onRefresh={loadPortal}
+          {activeHub === 'overview' && (
+            <OverviewSection
+              data={data}
               onNavigate={navigateTo}
-              onToast={(m) => showToast(m)}
+              onOpenInviteFriends={() => setShowInviteModal(true)}
             />
           )}
-          {activeTab === 'membership' && (
-            <MembershipSection
-              profile={data.profile}
-              plans={data.membershipPlans || []}
-              onRefresh={loadPortal}
-              onToast={(m) => showToast(m)}
-            />
+
+          {activeHub === 'money' && (
+            <>
+              <div className="segmented" role="tablist" aria-label="Money & Savings sections" style={{ width: 'fit-content' }}>
+                <button
+                  id="sub-money-bills"
+                  role="tab"
+                  aria-selected={moneySub === 'bills'}
+                  className={`seg-btn ${moneySub === 'bills' ? 'active' : ''}`}
+                  onClick={() => setMoneySub('bills')}
+                >
+                  <PiggyBank size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+                  Bills &amp; Money Savings
+                </button>
+                <button
+                  id="sub-money-deals"
+                  role="tab"
+                  aria-selected={moneySub === 'deals'}
+                  className={`seg-btn ${moneySub === 'deals' ? 'active' : ''}`}
+                  onClick={() => setMoneySub('deals')}
+                >
+                  <Tag size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+                  Deals &amp; Vouchers ({(data.deals || []).length})
+                </button>
+                <button
+                  id="sub-money-membership"
+                  role="tab"
+                  aria-selected={moneySub === 'membership'}
+                  className={`seg-btn ${moneySub === 'membership' ? 'active' : ''}`}
+                  onClick={() => setMoneySub('membership')}
+                >
+                  <Crown size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+                  Membership ({tierLabel})
+                </button>
+              </div>
+
+              {moneySub === 'bills' && (
+                <BillsSavingsSection
+                  profile={data.profile}
+                  bills={data.bills}
+                  goals={data.savingsGoals}
+                  tips={data.savingsTips}
+                  savingAreas={data.savingAreas || []}
+                  onRefresh={loadPortal}
+                  onToast={(m) => showToast(m)}
+                />
+              )}
+              {moneySub === 'deals' && (
+                <DealsSection
+                  deals={data.deals || []}
+                  profile={data.profile}
+                  onRefresh={loadPortal}
+                  onNavigate={navigateTo}
+                  onToast={(m) => showToast(m)}
+                />
+              )}
+              {moneySub === 'membership' && (
+                <MembershipSection
+                  profile={data.profile}
+                  plans={data.membershipPlans || []}
+                  onRefresh={loadPortal}
+                  onToast={(m) => showToast(m)}
+                />
+              )}
+            </>
           )}
-          {activeTab === 'family' && (
+
+          {activeHub === 'home_ops' && (
+            <>
+              <div className="segmented" role="tablist" aria-label="Calendar and Safety sections" style={{ width: 'fit-content' }}>
+                <button
+                  id="sub-ops-calendar"
+                  role="tab"
+                  aria-selected={opsSub === 'calendar'}
+                  className={`seg-btn ${opsSub === 'calendar' ? 'active' : ''}`}
+                  onClick={() => setOpsSub('calendar')}
+                >
+                  <CalendarClock size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+                  Calendar &amp; Warranties ({(data.warranties || []).length})
+                </button>
+                <button
+                  id="sub-ops-alerts"
+                  role="tab"
+                  aria-selected={opsSub === 'alerts'}
+                  className={`seg-btn ${opsSub === 'alerts' ? 'active' : ''}`}
+                  onClick={() => setOpsSub('alerts')}
+                >
+                  <ShieldAlert size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+                  Local Security &amp; Fines ({openFines})
+                </button>
+              </div>
+
+              {opsSub === 'calendar' && (
+                <CalendarWarrantiesSection
+                  bills={data.bills}
+                  houseWorks={data.houseWorks || []}
+                  bookings={data.bookings}
+                  warranties={data.warranties || []}
+                  fines={data.fines || []}
+                  events={data.events}
+                  services={data.services}
+                  onRefresh={loadPortal}
+                  onToast={showToast}
+                />
+              )}
+              {opsSub === 'alerts' && (
+                <AlertsFinesSection
+                  securityAlerts={data.securityAlerts || []}
+                  fines={data.fines || []}
+                  postcode={data.profile.postcode}
+                  onRefresh={loadPortal}
+                  onToast={(m) => showToast(m)}
+                />
+              )}
+            </>
+          )}
+
+          {activeHub === 'market' && (
+            <>
+              <div className="segmented" role="tablist" aria-label="Marketplace and Traders sections" style={{ width: 'fit-content' }}>
+                <button
+                  id="sub-market-gallery"
+                  role="tab"
+                  aria-selected={marketSub === 'marketplace'}
+                  className={`seg-btn ${marketSub === 'marketplace' ? 'active' : ''}`}
+                  onClick={() => setMarketSub('marketplace')}
+                >
+                  <Car size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+                  Cars &amp; Homes Gallery ({data.listings.length})
+                </button>
+                <button
+                  id="sub-market-services"
+                  role="tab"
+                  aria-selected={marketSub === 'services'}
+                  className={`seg-btn ${marketSub === 'services' ? 'active' : ''}`}
+                  onClick={() => setMarketSub('services')}
+                >
+                  <Wrench size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+                  Local Traders &amp; Services ({data.services.length})
+                </button>
+              </div>
+
+              {marketSub === 'marketplace' && (
+                <MarketplaceSection
+                  listings={data.listings}
+                  onRefresh={loadPortal}
+                  onToast={showToast}
+                />
+              )}
+              {marketSub === 'services' && (
+                <ServicesSection
+                  profile={data.profile}
+                  services={data.services}
+                  bookings={data.bookings}
+                  postcode={data.profile.postcode}
+                  onRefresh={loadPortal}
+                  onToast={showToast}
+                />
+              )}
+            </>
+          )}
+
+          {activeHub === 'family' && (
             <FamilyEventsSection
               childrenList={data.children}
               childRewards={data.childRewards || []}
@@ -442,30 +578,90 @@ export default function App() {
               onToast={(m) => showToast(m)}
             />
           )}
-          {activeTab === 'content' && (
-            <ContentHubSection
-              guides={data.contentGuides || []}
-              initialSlug={initialGuideSlug}
-              onRefresh={loadPortal}
-              onToast={(m) => showToast(m)}
-            />
-          )}
-          {activeTab === 'whatsapp' && (
-            <WhatsAppHubSection
-              contacts={data.whatsappContacts}
-              templates={data.whatsappTemplates}
-              messages={data.whatsappMessages}
-              modeLabel={data.whatsappConfig.mode}
-              onRefresh={loadPortal}
-              onToast={showToast}
-            />
-          )}
-          {activeTab === 'discussions' && (
-            <DiscussionSection
-              discussions={data.discussions}
-              onRefresh={loadPortal}
-              onToast={(m) => showToast(m)}
-            />
+
+          {activeHub === 'community' && (
+            <>
+              <div className="segmented" role="tablist" aria-label="Neighbours and Community sections" style={{ width: 'fit-content' }}>
+                <button
+                  id="sub-comm-neighbours"
+                  role="tab"
+                  aria-selected={communitySub === 'neighbours'}
+                  className={`seg-btn ${communitySub === 'neighbours' ? 'active' : ''}`}
+                  onClick={() => setCommunitySub('neighbours')}
+                >
+                  <Users size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+                  People Next Door{' '}
+                  {incomingNeighbours > 0
+                    ? `(${incomingNeighbours} ${incomingNeighbours === 1 ? 'invite' : 'invites'})`
+                    : ''}
+                </button>
+                <button
+                  id="sub-comm-whatsapp"
+                  role="tab"
+                  aria-selected={communitySub === 'whatsapp'}
+                  className={`seg-btn ${communitySub === 'whatsapp' ? 'active' : ''}`}
+                  onClick={() => setCommunitySub('whatsapp')}
+                >
+                  <MessageCircle size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+                  WhatsApp Hub
+                </button>
+                <button
+                  id="sub-comm-discussions"
+                  role="tab"
+                  aria-selected={communitySub === 'discussions'}
+                  className={`seg-btn ${communitySub === 'discussions' ? 'active' : ''}`}
+                  onClick={() => setCommunitySub('discussions')}
+                >
+                  <MessagesSquare size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+                  Discussion Board ({data.discussions.length})
+                </button>
+                <button
+                  id="sub-comm-guides"
+                  role="tab"
+                  aria-selected={communitySub === 'content'}
+                  className={`seg-btn ${communitySub === 'content' ? 'active' : ''}`}
+                  onClick={() => setCommunitySub('content')}
+                >
+                  <BookOpen size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+                  SEO Guides ({(data.contentGuides || []).length})
+                </button>
+              </div>
+
+              {communitySub === 'neighbours' && (
+                <NeighboursSection
+                  neighbours={data.neighbours || []}
+                  profile={data.profile}
+                  onRefresh={loadPortal}
+                  onOpenInviteFriends={() => setShowInviteModal(true)}
+                  onToast={(m) => showToast(m)}
+                />
+              )}
+              {communitySub === 'whatsapp' && (
+                <WhatsAppHubSection
+                  contacts={data.whatsappContacts}
+                  templates={data.whatsappTemplates}
+                  messages={data.whatsappMessages}
+                  modeLabel={data.whatsappConfig.mode}
+                  onRefresh={loadPortal}
+                  onToast={showToast}
+                />
+              )}
+              {communitySub === 'discussions' && (
+                <DiscussionSection
+                  discussions={data.discussions}
+                  onRefresh={loadPortal}
+                  onToast={(m) => showToast(m)}
+                />
+              )}
+              {communitySub === 'content' && (
+                <ContentHubSection
+                  guides={data.contentGuides || []}
+                  initialSlug={initialGuideSlug}
+                  onRefresh={loadPortal}
+                  onToast={(m) => showToast(m)}
+                />
+              )}
+            </>
           )}
         </main>
       </div>
@@ -481,34 +677,46 @@ export default function App() {
         />
       )}
 
+      {showInviteModal && (
+        <InviteFriendsModal
+          profile={data.profile}
+          invites={data.friendInvites || []}
+          onClose={() => setShowInviteModal(false)}
+          onRefresh={loadPortal}
+          onToast={showToast}
+        />
+      )}
+
       {showProfileModal && (
         <div className="modal-backdrop" onClick={() => setShowProfileModal(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div>
-                <h2 className="section-heading">Household Profile</h2>
-                <p className="section-meta">Personalise your residency mode, postcode, and default WhatsApp number</p>
+                <h2 className="section-heading">Account &amp; User Type Settings</h2>
+                <p className="section-meta">Switch your user type, household details, postcode, and WhatsApp number</p>
               </div>
               <button className="btn btn-ghost" onClick={() => setShowProfileModal(false)}>
                 <X size={18} />
               </button>
             </div>
             <form className="form-grid" onSubmit={saveProfile}>
-              <div className="form-field">
-                <label className="field-label" htmlFor="prof-house">Household Name</label>
-                <input id="prof-house" className="input" required value={householdName} onChange={(e) => setHouseholdName(e.target.value)} />
-              </div>
-              <div className="form-field">
-                <label className="field-label" htmlFor="prof-residency">Residency Type</label>
+              <div className="form-field full">
+                <label className="field-label" htmlFor="prof-usertype">User Type / Role</label>
                 <select
-                  id="prof-residency"
+                  id="prof-usertype"
                   className="select"
-                  value={residencyType}
-                  onChange={(e) => setResidencyType(e.target.value as 'homeowner' | 'tenant')}
+                  value={userType}
+                  onChange={(e) => setUserType(e.target.value as UserType)}
                 >
                   <option value="homeowner">Homeowner</option>
                   <option value="tenant">Tenant / Renter</option>
+                  <option value="local_trader">Local Trader / Service Provider</option>
+                  <option value="community_host">Community Organiser / Parent</option>
                 </select>
+              </div>
+              <div className="form-field">
+                <label className="field-label" htmlFor="prof-house">Household / Business Name</label>
+                <input id="prof-house" className="input" required value={householdName} onChange={(e) => setHouseholdName(e.target.value)} />
               </div>
               <div className="form-field">
                 <label className="field-label" htmlFor="prof-member">Active Member Name</label>
@@ -519,16 +727,16 @@ export default function App() {
                 <input id="prof-wa" className="input mono" required value={whatsappNumber} onChange={(e) => setWhatsappNumber(e.target.value)} />
               </div>
               <div className="form-field">
-                <label className="field-label" htmlFor="prof-town">Town / City</label>
-                <input id="prof-town" className="input" required value={town} onChange={(e) => setTown(e.target.value)} />
-              </div>
-              <div className="form-field">
                 <label className="field-label" htmlFor="prof-postcode">Postcode</label>
                 <input id="prof-postcode" className="input mono" required value={postcode} onChange={(e) => setPostcode(e.target.value)} />
               </div>
+              <div className="form-field full">
+                <label className="field-label" htmlFor="prof-town">Town / City</label>
+                <input id="prof-town" className="input" required value={town} onChange={(e) => setTown(e.target.value)} />
+              </div>
               <div className="form-field full" style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
                 <button type="button" className="btn btn-secondary" onClick={() => setShowProfileModal(false)}>Cancel</button>
-                <button type="submit" className="btn btn-primary">Save Profile</button>
+                <button type="submit" className="btn btn-primary">Save Settings</button>
               </div>
             </form>
           </div>
