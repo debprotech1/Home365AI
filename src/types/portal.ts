@@ -1,4 +1,4 @@
-export type UserType = 'homeowner' | 'tenant' | 'local_trader' | 'community_host';
+export type UserType = 'homeowner' | 'tenant' | 'local_trader' | 'community_host' | 'admin';
 
 export interface HouseholdProfile {
   householdName: string;
@@ -135,6 +135,7 @@ export interface MarketplaceListing {
   postedAt: string;
   saved: boolean;
   verified: boolean;
+  featured?: boolean;
   description: string;
   specs: Record<string, string>;
   inquiries: number;
@@ -163,6 +164,7 @@ export interface ServiceProvider {
   whatsapp: string;
   warrantyPartner?: boolean;
   acceptingJobs?: boolean;
+  featured?: boolean;
   image: string;
   summary: string;
   reviews: ServiceReview[];
@@ -177,6 +179,7 @@ export interface ServiceBooking {
   timeSlot: string;
   notes: string;
   status: 'requested' | 'confirmed' | 'completed' | 'cancelled';
+  depositPaid?: boolean;
   createdAt: string;
 }
 
@@ -423,9 +426,73 @@ export interface AgentRun {
   steps: AgentStep[];
 }
 
+export interface FrontendConfig {
+  siteName: string;
+  tagline: string;
+  supportEmail: string;
+  themePreset: 'forest' | 'navy' | 'terracotta' | 'emerald';
+  announcementEnabled: boolean;
+  announcementText: string;
+  announcementCtaLabel: string;
+  announcementCtaTab: string;
+  heroHeadline: string;
+  heroSubtitle: string;
+  heroPrimaryCta: string;
+  enabledModules: {
+    money: boolean;
+    home_ops: boolean;
+    market: boolean;
+    family: boolean;
+    community: boolean;
+    aiAgent: boolean;
+    deals: boolean;
+    neighbours: boolean;
+  };
+  stripeConfig: {
+    currency: string;
+    enableMemberships: boolean;
+    enableListingBoosts: boolean;
+    enableTraderSpotlight: boolean;
+    enableServiceDeposits: boolean;
+    listingBoostPrice: number;
+    traderSpotlightPrice: number;
+    serviceDepositPrice: number;
+  };
+}
+
+export interface PaymentRecord {
+  id: string;
+  sessionId: string;
+  userId: string;
+  customerName: string;
+  customerEmail: string;
+  userType: UserType;
+  paymentType: 'membership' | 'listing_boost' | 'trader_spotlight' | 'service_deposit';
+  billingCycle?: 'monthly' | 'annual';
+  itemTitle: string;
+  amount: number;
+  currency: string;
+  status: 'pending' | 'succeeded' | 'refunded';
+  gatewayMode: string;
+  cardLast4?: string;
+  referenceId: string;
+  createdAt: string;
+  refundedAt?: string;
+}
+
+export interface StripeGatewayInfo {
+  liveConfigured: boolean;
+  publishableKeyConfigured: boolean;
+  webhookConfigured: boolean;
+  mode: string;
+}
+
 export interface PortalData {
   currentUser: AuthUser | null;
   profile: HouseholdProfile;
+  frontendConfig: FrontendConfig;
+  stripeGateway: StripeGatewayInfo;
+  payments: PaymentRecord[];
   membershipPlans: MembershipPlan[];
   bills: Bill[];
   savingsGoals: SavingsGoal[];
@@ -462,6 +529,7 @@ export interface PortalData {
 export type PortalTab =
   | 'overview'
   | 'agent'
+  | 'admin'
   | 'money'
   | 'home_ops'
   | 'market'

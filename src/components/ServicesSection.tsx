@@ -4,22 +4,28 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  CreditCard,
   MapPin,
   MessageCircle,
   Plus,
   ShieldCheck,
+  Sparkles,
   Star,
   Wrench,
   X,
 } from 'lucide-react';
-import { apiRequest, buildWhatsAppLink, formatShortDate } from '../lib/api';
+import { apiRequest, buildWhatsAppLink, formatGBP, formatShortDate } from '../lib/api';
 import type { HouseholdProfile, ServiceBooking, ServiceProvider } from '../types/portal';
+import type { StripeCheckoutIntent } from './StripeCheckoutModal';
 
 interface ServicesSectionProps {
   profile: HouseholdProfile;
   services: ServiceProvider[];
   bookings: ServiceBooking[];
   postcode: string;
+  spotlightPrice?: number;
+  depositPrice?: number;
+  onStartCheckout?: (intent: StripeCheckoutIntent) => void;
   onRefresh: () => Promise<void>;
   onToast: (msg: string, link?: { label: string; href: string }) => void;
 }
@@ -29,6 +35,9 @@ export function ServicesSection({
   services,
   bookings,
   postcode,
+  spotlightPrice = 29.99,
+  depositPrice = 25.0,
+  onStartCheckout,
   onRefresh,
   onToast,
 }: ServicesSectionProps) {
@@ -240,6 +249,11 @@ export function ServicesSection({
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                           <span style={{ fontWeight: 700, fontSize: '0.98rem' }}>{srv.businessName}</span>
                           <span className="badge badge-brand">{srv.category}</span>
+                          {srv.featured && (
+                            <span className="badge badge-warm">
+                              <Sparkles size={12} /> Spotlight Pro
+                            </span>
+                          )}
                           <span className={`badge ${accepting ? 'badge-whatsapp' : 'badge-neutral'}`}>
                             {accepting ? 'Accepting Jobs' : 'Paused'}
                           </span>
@@ -266,6 +280,24 @@ export function ServicesSection({
                       >
                         <ShieldCheck size={13} /> {srv.warrantyPartner ? 'Auto-Warranty Partner ✓' : 'Enable Auto-Warranty'}
                       </button>
+                      {!srv.featured && onStartCheckout && (
+                        <button
+                          id={`spotlight-trader-${srv.id}`}
+                          className="btn btn-sm"
+                          style={{ background: '#635bff', color: '#ffffff' }}
+                          onClick={() =>
+                            onStartCheckout({
+                              paymentType: 'trader_spotlight',
+                              referenceId: srv.id,
+                              title: `Local Trader Verified Spotlight — ${srv.businessName}`,
+                              subtitle: '30-day priority placement + Auto-Warranty Partner badge via Stripe',
+                              amount: spotlightPrice,
+                            })
+                          }
+                        >
+                          <CreditCard size={13} /> Spotlight {formatGBP(spotlightPrice, true)}
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -419,7 +451,29 @@ export function ServicesSection({
                       {formatShortDate(b.preferredDate)} • {b.timeSlot}
                     </div>
                     <p style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>{b.notes}</p>
-                    <div style={{ display: 'flex', gap: 8 }}>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      {b.depositPaid ? (
+                        <span className="badge badge-brand">Deposit Paid ✓</span>
+                      ) : (
+                        onStartCheckout && (
+                          <button
+                            id={`pay-deposit-${b.id}`}
+                            className="btn btn-sm"
+                            style={{ background: '#635bff', color: '#ffffff' }}
+                            onClick={() =>
+                              onStartCheckout({
+                                paymentType: 'service_deposit',
+                                referenceId: b.id,
+                                title: `Refundable Booking Deposit — ${b.businessName}`,
+                                subtitle: `Secures ${formatShortDate(b.preferredDate)} (${b.timeSlot}) via Stripe`,
+                                amount: depositPrice,
+                              })
+                            }
+                          >
+                            <CreditCard size={13} /> Pay {formatGBP(depositPrice)} Deposit
+                          </button>
+                        )
+                      )}
                       {b.status === 'requested' && (
                         <button className="btn btn-secondary btn-sm" onClick={() => updateBookingStatus(b, 'confirmed')}>
                           Mark Confirmed

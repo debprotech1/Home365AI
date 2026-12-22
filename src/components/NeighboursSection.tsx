@@ -26,6 +26,7 @@ const USER_TYPE_LABELS: Record<UserType, string> = {
   tenant: 'Tenant / Renter',
   local_trader: 'Local Trader',
   community_host: 'Community Host',
+  admin: 'Admin',
 };
 
 export function NeighboursSection({

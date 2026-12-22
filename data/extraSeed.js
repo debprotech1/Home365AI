@@ -46,6 +46,21 @@ export function createDefaultUsers() {
       billingCycle: 'annual',
       createdAt: '2026-12-02T10:00:00Z',
     },
+    {
+      id: 'usr-admin-1',
+      name: 'Deb Admin',
+      email: 'admin@home365.uk',
+      passwordHash: hashPassword('admin365demo'),
+      householdName: 'Home365AI Administration',
+      userType: 'admin',
+      residencyType: 'homeowner',
+      postcode: 'TW9 2AQ',
+      town: 'Richmond, Surrey',
+      whatsappNumber: '+447700900999',
+      membershipTier: 'family_pro',
+      billingCycle: 'annual',
+      createdAt: '2026-12-01T08:00:00Z',
+    },
   ];
 }
 
@@ -827,4 +842,98 @@ export function createDefaultFriendInvites() {
     },
   ];
 }
+
+export function createDefaultFrontendConfig() {
+  return {
+    siteName: 'Home365AI',
+    tagline: 'Home, Traders & Neighbours',
+    supportEmail: 'support@home365.uk',
+    themePreset: 'forest',
+    announcementEnabled: true,
+    announcementText: 'Winter Energy & Boiler Check Season: Claim 20% off local Gas Safe servicing in Deals & Vouchers.',
+    announcementCtaLabel: 'View Deals',
+    announcementCtaTab: 'deals',
+    heroHeadline: 'Everything for home, family, and neighbourhood in one calm place.',
+    heroSubtitle:
+      'Track monthly bills and tailored savings, list or hire vetted local traders, connect with people next door, scan warranties, avoid fines, and invite friends to your local hub.',
+    heroPrimaryCta: 'Launch AI Agent',
+    enabledModules: {
+      money: true,
+      home_ops: true,
+      market: true,
+      family: true,
+      community: true,
+      aiAgent: true,
+      deals: true,
+      neighbours: true,
+    },
+    stripeConfig: {
+      currency: 'GBP',
+      enableMemberships: true,
+      enableListingBoosts: true,
+      enableTraderSpotlight: true,
+      enableServiceDeposits: true,
+      listingBoostPrice: 19.99,
+      traderSpotlightPrice: 29.99,
+      serviceDepositPrice: 25.0,
+    },
+  };
+}
+
+export function createDefaultPayments() {
+  return [
+    {
+      id: 'pay-seed-1',
+      sessionId: 'cs_test_a1b2c3d4home365plus',
+      userId: 'usr-trader-1',
+      customerName: 'Callum Reid',
+      customerEmail: 'callum@thamesideheating.uk',
+      userType: 'local_trader',
+      paymentType: 'membership',
+      itemTitle: 'Home365 Plus Membership (Annual)',
+      amount: 95.0,
+      currency: 'GBP',
+      status: 'succeeded',
+      gatewayMode: 'Stripe Test Sandbox',
+      cardLast4: '4242',
+      referenceId: 'plus',
+      createdAt: '2026-12-18T11:30:00Z',
+    },
+    {
+      id: 'pay-seed-2',
+      sessionId: 'cs_test_e5f6g7h8traderboost',
+      userId: 'usr-trader-1',
+      customerName: 'Callum Reid',
+      customerEmail: 'callum@thamesideheating.uk',
+      userType: 'local_trader',
+      paymentType: 'trader_spotlight',
+      itemTitle: 'Local Trader Verified Spotlight (30 Days) — Thameside Heating',
+      amount: 29.99,
+      currency: 'GBP',
+      status: 'succeeded',
+      gatewayMode: 'Stripe Test Sandbox',
+      cardLast4: '4242',
+      referenceId: 'srv-1',
+      createdAt: '2026-12-19T14:15:00Z',
+    },
+    {
+      id: 'pay-seed-3',
+      sessionId: 'cs_test_j9k0l1m2carboost',
+      userId: 'usr-demo-1',
+      customerName: 'Priya Patel',
+      customerEmail: 'priya@home365.uk',
+      userType: 'homeowner',
+      paymentType: 'listing_boost',
+      itemTitle: 'Featured Gallery Boost (30 Days) — 3-Bed Victorian Family Home',
+      amount: 19.99,
+      currency: 'GBP',
+      status: 'succeeded',
+      gatewayMode: 'Stripe Test Sandbox',
+      cardLast4: '4242',
+      referenceId: 'list-3',
+      createdAt: '2026-12-20T09:45:00Z',
+    },
+  ];
+}
+
 

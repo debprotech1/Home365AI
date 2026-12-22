@@ -138,6 +138,26 @@ const MISSIONS_BY_ROLE: Record<UserType, QuickMission[]> = {
       roleTag: 'Safety',
     },
   ],
+  admin: [
+    {
+      id: 'publish_seo_guide',
+      label: 'Publish Weekly SEO/GEO Portal Briefing',
+      prompt: 'Generate and publish an indexable weekly local safety, events & savings guide.',
+      roleTag: 'Admin CMS',
+    },
+    {
+      id: 'trader_autopilot',
+      label: 'Audit & Confirm Pending Trader Bookings',
+      prompt: 'Confirm all pending homeowner & pre-expiry warranty bookings across the platform.',
+      roleTag: 'Operations',
+    },
+    {
+      id: 'fines_shield',
+      label: 'Run Platform Compliance & Safety Check',
+      prompt: 'Audit active local alerts and compliance deadlines.',
+      roleTag: 'Safety',
+    },
+  ],
 };
 
 const ROLE_LABELS: Record<UserType, string> = {
@@ -145,6 +165,7 @@ const ROLE_LABELS: Record<UserType, string> = {
   tenant: 'Tenant / Renter',
   local_trader: 'Local Trader',
   community_host: 'Community Host',
+  admin: 'Administrator',
 };
 
 export function AgentStudioSection({

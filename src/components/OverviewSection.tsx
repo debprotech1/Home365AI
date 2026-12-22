@@ -53,7 +53,9 @@ export function OverviewSection({ data, onNavigate, onOpenInviteFriends }: Overv
               {data.profile.householdName} • {data.profile.postcode}
             </span>
             <span className={`badge ${residency === 'tenant' ? 'badge-tenant' : 'badge-warm'}`}>
-              {data.profile.userType === 'local_trader'
+              {data.profile.userType === 'admin'
+                ? 'Administrator Mode'
+                : data.profile.userType === 'local_trader'
                 ? 'Local Trader Mode'
                 : data.profile.userType === 'community_host'
                 ? 'Community Host Mode'
@@ -62,15 +64,17 @@ export function OverviewSection({ data, onNavigate, onOpenInviteFriends }: Overv
                 : 'Homeowner Mode'}
             </span>
           </div>
-          <h1 className="page-title">Everything for home, family, and neighbourhood in one calm place.</h1>
+          <h1 className="page-title">
+            {data.frontendConfig?.heroHeadline || 'Everything for home, family, and neighbourhood in one calm place.'}
+          </h1>
           <p className="page-subtitle">
-            Track monthly bills and tailored savings, list or hire vetted local traders, connect with people next door,
-            scan warranties, avoid fines, and invite friends to your local hub.
+            {data.frontendConfig?.heroSubtitle ||
+              'Track monthly bills and tailored savings, list or hire vetted local traders, connect with people next door, scan warranties, avoid fines, and invite friends to your local hub.'}
           </p>
           <div className="header-actions" style={{ marginTop: 6 }}>
             <button id="overview-go-agent" className="btn btn-primary" onClick={() => onNavigate('agent')}>
               <Sparkles size={16} />
-              Launch AI Agent
+              {data.frontendConfig?.heroPrimaryCta || 'Launch AI Agent'}
             </button>
             <button id="overview-go-bills" className="btn btn-secondary" onClick={() => onNavigate('bills')}>
               <PiggyBank size={16} />

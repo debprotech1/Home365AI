@@ -12,12 +12,14 @@ import {
   LogIn,
   LogOut,
   MapPin,
+  Megaphone,
   Menu,
   MessageCircle,
   MessagesSquare,
   PiggyBank,
   Settings,
   ShieldAlert,
+  ShieldCheck,
   Store,
   Tag,
   UserPlus,
@@ -29,6 +31,7 @@ import { apiRequest } from './lib/api';
 import { OverviewSection } from './components/OverviewSection';
 import { AgentStudioSection } from './components/AgentStudioSection';
 import { AgentDrawer } from './components/AgentDrawer';
+import { AdminStudioSection } from './components/AdminStudioSection';
 import { BillsSavingsSection } from './components/BillsSavingsSection';
 import { CalendarWarrantiesSection } from './components/CalendarWarrantiesSection';
 import { AlertsFinesSection } from './components/AlertsFinesSection';
@@ -43,20 +46,32 @@ import { DiscussionSection } from './components/DiscussionSection';
 import { NeighboursSection } from './components/NeighboursSection';
 import { AuthModal } from './components/AuthModal';
 import { InviteFriendsModal } from './components/InviteFriendsModal';
-import type { PortalData, PortalTab, UserType } from './types/portal';
+import { StripeCheckoutModal, type StripeCheckoutIntent } from './components/StripeCheckoutModal';
+import type { FrontendConfig, PortalData, PortalTab, UserType } from './types/portal';
 
 interface ToastState {
   message: string;
   link?: { label: string; href: string };
 }
 
-type HubId = 'overview' | 'money' | 'home_ops' | 'market' | 'family' | 'community';
+type HubId = 'overview' | 'money' | 'home_ops' | 'market' | 'family' | 'community' | 'admin';
 
 const USER_TYPE_LABELS: Record<UserType, string> = {
   homeowner: 'Homeowner',
   tenant: 'Tenant / Renter',
   local_trader: 'Local Trader',
   community_host: 'Community Host',
+  admin: 'Admin',
+};
+
+const THEME_PRESETS: Record<
+  FrontendConfig['themePreset'],
+  { brand: string; hover: string; soft: string; ink: string }
+> = {
+  forest: { brand: '#0e5a4c', hover: '#0a463b', soft: '#e7f3ef', ink: '#0a463b' },
+  navy: { brand: '#1d3b6b', hover: '#142a4d', soft: '#eaf0fa', ink: '#142a4d' },
+  terracotta: { brand: '#a64d27', hover: '#853b1b', soft: '#fbeee8', ink: '#7d3618' },
+  emerald: { brand: '#0b6b4f', hover: '#08523d', soft: '#e4f5ef', ink: '#08523d' },
 };
 
 function getInitialRoute(): { hub: HubId; sub: string; guideSlug: string | null } {
@@ -87,6 +102,7 @@ export default function App() {
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showAgentDrawer, setShowAgentDrawer] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | null>(null);
+  const [checkoutIntent, setCheckoutIntent] = useState<StripeCheckoutIntent | null>(null);
 
   // Profile editor fields
   const [householdName, setHouseholdName] = useState('');
@@ -126,6 +142,42 @@ export default function App() {
     loadPortal();
   }, [loadPortal]);
 
+  // Apply live Admin CMS theme preset to root CSS variables
+  useEffect(() => {
+    const presetKey = data?.frontendConfig?.themePreset || 'forest';
+    const colors = THEME_PRESETS[presetKey] || THEME_PRESETS.forest;
+    const root = document.documentElement;
+    root.style.setProperty('--brand', colors.brand);
+    root.style.setProperty('--brand-hover', colors.hover);
+    root.style.setProperty('--brand-soft', colors.soft);
+    root.style.setProperty('--brand-ink', colors.ink);
+    if (data?.frontendConfig?.siteName) {
+      document.title = `${data.frontendConfig.siteName} — ${data.frontendConfig.tagline}`;
+    }
+  }, [data?.frontendConfig]);
+
+  // Handle return from hosted Stripe Checkout (?payment_status=success&session_id=...)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get('payment_status');
+    const sessionId = params.get('session_id');
+    if (status === 'success' && sessionId) {
+      apiRequest('/api/payments/verify-session', {
+        method: 'POST',
+        body: JSON.stringify({ sessionId }),
+      })
+        .then(async () => {
+          await loadPortal();
+          showToast('Stripe payment verified and activated on your account!');
+          window.history.replaceState(null, '', window.location.pathname);
+        })
+        .catch(() => {});
+    } else if (status === 'cancelled') {
+      showToast('Stripe checkout was cancelled — no charge was made.');
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, [loadPortal, showToast]);
+
   async function saveProfile(e: FormEvent) {
     e.preventDefault();
     await apiRequest('/api/profile', {
@@ -147,6 +199,9 @@ export default function App() {
 
   async function handleLogout() {
     await apiRequest('/api/auth/logout', { method: 'POST' });
+    if (activeHub === 'admin') {
+      setActiveHub('overview');
+    }
     await loadPortal();
     showToast('Signed out of your account.');
   }
@@ -159,6 +214,8 @@ export default function App() {
     } else if (target === 'agent') {
       setActiveHub('overview');
       setHomeSub('agent');
+    } else if (target === 'admin') {
+      setActiveHub('admin');
     } else if (target === 'money' || target === 'bills') {
       setActiveHub('money');
       setMoneySub('bills');
@@ -226,30 +283,44 @@ export default function App() {
     );
   }
 
+  const cfg = data.frontendConfig;
+  const enabledMods = cfg?.enabledModules || {
+    money: true,
+    home_ops: true,
+    market: true,
+    family: true,
+    community: true,
+    aiAgent: true,
+    deals: true,
+    neighbours: true,
+  };
+  const isAdmin = data.currentUser?.userType === 'admin';
   const incomingNeighbours = (data.neighbours || []).filter((n) => n.connectionStatus === 'incoming').length;
   const openFines = (data.fines || []).filter((f) => f.status !== 'resolved').length;
   const activeRole: UserType = data.profile.userType || data.profile.residencyType || 'homeowner';
 
-  // Simplified 6-item primary navigation
   const primaryNav: {
     id: HubId;
     label: string;
     subtitle: string;
     icon: typeof LayoutGrid;
     badge?: string | number;
+    visible: boolean;
   }[] = [
     {
       id: 'overview',
       label: 'Home Hub',
-      subtitle: 'Overview & quick actions',
+      subtitle: 'Overview & AI agent',
       icon: LayoutGrid,
+      visible: true,
     },
     {
       id: 'money',
       label: 'Bills, Savings & Deals',
-      subtitle: 'Savings, vouchers & plans',
+      subtitle: 'Savings, vouchers & Stripe plans',
       icon: PiggyBank,
       badge: (data.deals || []).length,
+      visible: enabledMods.money !== false,
     },
     {
       id: 'home_ops',
@@ -257,6 +328,7 @@ export default function App() {
       subtitle: 'Warranties, fines & alerts',
       icon: CalendarClock,
       badge: openFines,
+      visible: enabledMods.home_ops !== false,
     },
     {
       id: 'market',
@@ -264,6 +336,7 @@ export default function App() {
       subtitle: 'Cars, homes & local pros',
       icon: Store,
       badge: data.listings.length + data.services.length,
+      visible: enabledMods.market !== false,
     },
     {
       id: 'family',
@@ -271,6 +344,7 @@ export default function App() {
       subtitle: 'Points, trips & events',
       icon: CalendarHeart,
       badge: data.children.length,
+      visible: enabledMods.family !== false,
     },
     {
       id: 'community',
@@ -278,6 +352,15 @@ export default function App() {
       subtitle: 'Next door, WhatsApp & guides',
       icon: Users,
       badge: incomingNeighbours > 0 ? `${incomingNeighbours} new` : (data.neighbours || []).length,
+      visible: enabledMods.community !== false,
+    },
+    {
+      id: 'admin',
+      label: 'Admin Studio',
+      subtitle: 'Frontend CMS & Stripe ledger',
+      icon: ShieldCheck,
+      badge: 'CMS',
+      visible: isAdmin,
     },
   ];
 
@@ -305,36 +388,38 @@ export default function App() {
             <Home size={20} />
           </div>
           <div>
-            <div className="brand-name">Home365AI</div>
-            <div className="brand-tagline">Home, Traders &amp; Neighbours</div>
+            <div className="brand-name">{cfg?.siteName || 'Home365AI'}</div>
+            <div className="brand-tagline">{cfg?.tagline || 'Home, Traders & Neighbours'}</div>
           </div>
         </div>
 
         <nav className="nav-list" style={{ gap: 6 }}>
-          {primaryNav.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeHub === item.id;
-            return (
-              <button
-                key={item.id}
-                id={`nav-${item.id}`}
-                className={`nav-item ${isActive ? 'active' : ''}`}
-                style={{ padding: '11px 12px', alignItems: 'center' }}
-                onClick={() => navigateTo(item.id)}
-              >
-                <span className="nav-item-left" style={{ alignItems: 'flex-start' }}>
-                  <Icon size={18} style={{ marginTop: 2, flexShrink: 0 }} />
-                  <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
-                    <span>{item.label}</span>
-                    <span style={{ fontSize: '0.72rem', fontWeight: 400, color: 'var(--ink-tertiary)', marginTop: 2 }}>
-                      {item.subtitle}
+          {primaryNav
+            .filter((item) => item.visible)
+            .map((item) => {
+              const Icon = item.icon;
+              const isActive = activeHub === item.id;
+              return (
+                <button
+                  key={item.id}
+                  id={`nav-${item.id}`}
+                  className={`nav-item ${isActive ? 'active' : ''}`}
+                  style={{ padding: '11px 12px', alignItems: 'center' }}
+                  onClick={() => navigateTo(item.id)}
+                >
+                  <span className="nav-item-left" style={{ alignItems: 'flex-start' }}>
+                    <Icon size={18} style={{ marginTop: 2, flexShrink: 0 }} />
+                    <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
+                      <span>{item.label}</span>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 400, color: 'var(--ink-tertiary)', marginTop: 2 }}>
+                        {item.subtitle}
+                      </span>
                     </span>
                   </span>
-                </span>
-                {item.badge !== undefined && <span className="nav-badge">{item.badge}</span>}
-              </button>
-            );
-          })}
+                  {item.badge !== undefined && <span className="nav-badge">{item.badge}</span>}
+                </button>
+              );
+            })}
         </nav>
 
         <div className="sidebar-footer" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -344,7 +429,7 @@ export default function App() {
             style={{ width: '100%' }}
             onClick={() => setShowInviteModal(true)}
           >
-            <Gift size={14} /> Invite Friends to Home365AI
+            <Gift size={14} /> Invite Friends
           </button>
 
           <button
@@ -383,12 +468,19 @@ export default function App() {
             </div>
           </div>
           <div className="topbar-actions">
-            <button id="topbar-agent-btn" className="btn btn-primary btn-sm" onClick={() => setShowAgentDrawer(true)}>
-              <Bot size={14} /> AI Agent
-            </button>
+            {enabledMods.aiAgent !== false && (
+              <button id="topbar-agent-btn" className="btn btn-primary btn-sm" onClick={() => setShowAgentDrawer(true)}>
+                <Bot size={14} /> AI Agent
+              </button>
+            )}
             <button id="topbar-invite-btn" className="btn btn-whatsapp-soft btn-sm" onClick={() => setShowInviteModal(true)}>
               <UserPlus size={14} /> Invite Friends
             </button>
+            {isAdmin && (
+              <button id="topbar-admin-btn" className="btn btn-secondary btn-sm" onClick={() => navigateTo('admin')}>
+                <ShieldCheck size={14} color="var(--brand)" /> Admin Studio
+              </button>
+            )}
             {data.currentUser ? (
               <>
                 <span className="badge badge-brand">{data.currentUser.name}</span>
@@ -409,6 +501,36 @@ export default function App() {
           </div>
         </header>
 
+        {cfg?.announcementEnabled && cfg?.announcementText && (
+          <div
+            id="portal-announcement-bar"
+            style={{
+              background: 'var(--brand-soft)',
+              borderBottom: '1px solid rgba(14, 90, 76, 0.18)',
+              padding: '9px 32px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              flexWrap: 'wrap',
+              fontSize: '0.84rem',
+              color: 'var(--brand-ink)',
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 500 }}>
+              <Megaphone size={15} /> {cfg.announcementText}
+            </span>
+            {cfg.announcementCtaLabel && (
+              <button
+                className="btn btn-primary btn-sm"
+                onClick={() => navigateTo((cfg.announcementCtaTab as PortalTab) || 'deals')}
+              >
+                {cfg.announcementCtaLabel}
+              </button>
+            )}
+          </div>
+        )}
+
         <main className="page-content">
           {activeHub === 'overview' && (
             <>
@@ -423,16 +545,18 @@ export default function App() {
                   <LayoutGrid size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
                   Overview
                 </button>
-                <button
-                  id="sub-home-agent"
-                  role="tab"
-                  aria-selected={homeSub === 'agent'}
-                  className={`seg-btn ${homeSub === 'agent' ? 'active' : ''}`}
-                  onClick={() => setHomeSub('agent')}
-                >
-                  <Bot size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-                  AI Agent Command Centre ({(data.agentRuns || []).length})
-                </button>
+                {enabledMods.aiAgent !== false && (
+                  <button
+                    id="sub-home-agent"
+                    role="tab"
+                    aria-selected={homeSub === 'agent'}
+                    className={`seg-btn ${homeSub === 'agent' ? 'active' : ''}`}
+                    onClick={() => setHomeSub('agent')}
+                  >
+                    <Bot size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+                    AI Agent Command Centre ({(data.agentRuns || []).length})
+                  </button>
+                )}
               </div>
 
               {homeSub === 'overview' ? (
@@ -451,6 +575,16 @@ export default function App() {
                 />
               )}
             </>
+          )}
+
+          {activeHub === 'admin' && (
+            <AdminStudioSection
+              data={data}
+              stripeGateway={data.stripeGateway}
+              onRefresh={loadPortal}
+              onOpenAdminLogin={() => setAuthModalMode('login')}
+              onToast={(m) => showToast(m)}
+            />
           )}
 
           {activeHub === 'money' && (
@@ -484,7 +618,7 @@ export default function App() {
                   onClick={() => setMoneySub('membership')}
                 >
                   <Crown size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-                  Membership ({tierLabel})
+                  Membership &amp; Stripe ({tierLabel})
                 </button>
               </div>
 
@@ -512,6 +646,9 @@ export default function App() {
                 <MembershipSection
                   profile={data.profile}
                   plans={data.membershipPlans || []}
+                  payments={data.payments || []}
+                  stripeGateway={data.stripeGateway}
+                  onStartCheckout={(intent) => setCheckoutIntent(intent)}
                   onRefresh={loadPortal}
                   onToast={(m) => showToast(m)}
                 />
@@ -597,6 +734,8 @@ export default function App() {
               {marketSub === 'marketplace' && (
                 <MarketplaceSection
                   listings={data.listings}
+                  boostPrice={cfg?.stripeConfig?.listingBoostPrice || 19.99}
+                  onStartCheckout={(intent) => setCheckoutIntent(intent)}
                   onRefresh={loadPortal}
                   onToast={showToast}
                 />
@@ -607,6 +746,9 @@ export default function App() {
                   services={data.services}
                   bookings={data.bookings}
                   postcode={data.profile.postcode}
+                  spotlightPrice={cfg?.stripeConfig?.traderSpotlightPrice || 29.99}
+                  depositPrice={cfg?.stripeConfig?.serviceDepositPrice || 25.0}
+                  onStartCheckout={(intent) => setCheckoutIntent(intent)}
                   onRefresh={loadPortal}
                   onToast={showToast}
                 />
@@ -732,6 +874,21 @@ export default function App() {
           onOpenFullStudio={() => navigateTo('agent')}
           onRefresh={loadPortal}
           onToast={showToast}
+        />
+      )}
+
+      {checkoutIntent && (
+        <StripeCheckoutModal
+          intent={checkoutIntent}
+          defaultName={data.currentUser?.name || data.profile.memberName}
+          defaultEmail={data.currentUser?.email || 'priya@home365.uk'}
+          defaultPostcode={data.profile.postcode}
+          gatewayMode={data.stripeGateway?.mode || 'Stripe Test Sandbox'}
+          onClose={() => setCheckoutIntent(null)}
+          onCompleted={async (pay) => {
+            await loadPortal();
+            showToast(`Stripe payment succeeded: ${pay.itemTitle}!`);
+          }}
         />
       )}
 

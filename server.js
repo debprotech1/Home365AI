@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import Stripe from 'stripe';
 import { createDefaultSavingAreas, createInitialSeedData } from './data/seed.js';
 import {
   createDefaultChildAchievements,
@@ -11,9 +12,11 @@ import {
   createDefaultDeals,
   createDefaultFines,
   createDefaultFriendInvites,
+  createDefaultFrontendConfig,
   createDefaultHouseWorks,
   createDefaultMembershipPlans,
   createDefaultNeighbours,
+  createDefaultPayments,
   createDefaultSecurityAlerts,
   createDefaultTravelIdeas,
   createDefaultUsers,
@@ -35,6 +38,7 @@ const DATA_FILE = path.join(DATA_DIR, 'home365.json');
 const DIST_DIR = path.join(__dirname, 'dist');
 const SESSION_COOKIE = 'home365_session';
 const SESSION_SECRET = process.env.SESSION_SECRET || 'home365ai-local-session-secret-v1';
+const stripeClient = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null;
 
 function buildDefaultGallery(listing) {
   if (listing.type === 'car') {
@@ -89,11 +93,10 @@ function hydrateAndMigrate(rawStore) {
         dirty = true;
       }
     }
-    if (!parsed.users.some((u) => u.email === 'callum@thamesideheating.uk')) {
-      const defaults = createDefaultUsers();
-      const traderDemo = defaults.find((u) => u.email === 'callum@thamesideheating.uk');
-      if (traderDemo) {
-        parsed.users.push(traderDemo);
+    const defaults = createDefaultUsers();
+    for (const defUser of defaults) {
+      if (!parsed.users.some((u) => u.email === defUser.email)) {
+        parsed.users.push(defUser);
         dirty = true;
       }
     }
@@ -150,12 +153,24 @@ function hydrateAndMigrate(rawStore) {
     parsed.agentRuns = createDefaultAgentRuns();
     dirty = true;
   }
+  if (!parsed.frontendConfig) {
+    parsed.frontendConfig = createDefaultFrontendConfig();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.payments) || parsed.payments.length === 0) {
+    parsed.payments = createDefaultPayments();
+    dirty = true;
+  }
 
-  // Enrich listings with gallery photos
+  // Enrich listings with gallery photos & featured flag
   if (Array.isArray(parsed.listings)) {
     for (const listing of parsed.listings) {
       if (!Array.isArray(listing.gallery) || listing.gallery.length === 0) {
         listing.gallery = buildDefaultGallery(listing);
+        dirty = true;
+      }
+      if (listing.featured === undefined) {
+        listing.featured = listing.id === 'list-3';
         dirty = true;
       }
     }
@@ -176,7 +191,7 @@ function hydrateAndMigrate(rawStore) {
     }
   }
 
-  // Enrich services with warrantyPartner & acceptingJobs flags
+  // Enrich services with warrantyPartner, acceptingJobs & featured flags
   if (Array.isArray(parsed.services)) {
     for (const srv of parsed.services) {
       if (srv.warrantyPartner === undefined) {
@@ -185,6 +200,20 @@ function hydrateAndMigrate(rawStore) {
       }
       if (srv.acceptingJobs === undefined) {
         srv.acceptingJobs = true;
+        dirty = true;
+      }
+      if (srv.featured === undefined) {
+        srv.featured = srv.id === 'srv-1';
+        dirty = true;
+      }
+    }
+  }
+
+  // Enrich bookings with depositPaid flag
+  if (Array.isArray(parsed.bookings)) {
+    for (const bk of parsed.bookings) {
+      if (bk.depositPaid === undefined) {
+        bk.depositPaid = false;
         dirty = true;
       }
     }
@@ -331,7 +360,72 @@ function clearSessionCookie(res) {
   res.setHeader('Set-Cookie', `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
 }
 
+function requireAdmin(req, res, next) {
+  const user = getCurrentUser(req);
+  if (!user || user.userType !== 'admin') {
+    return res.status(403).json({ error: 'Admin sign-in required. Sign in with admin@home365.uk to manage frontend & payments.' });
+  }
+  req.adminUser = user;
+  next();
+}
+
+function fulfillPaymentEntitlement(payment) {
+  if (!payment || payment.fulfilled) return;
+  if (payment.paymentType === 'membership') {
+    const tier = ['free', 'plus', 'family_pro'].includes(payment.referenceId) ? payment.referenceId : 'plus';
+    const cycle = payment.billingCycle === 'annual' ? 'annual' : 'monthly';
+    store.profile.membershipTier = tier;
+    store.profile.billingCycle = cycle;
+    const u = store.users.find((x) => x.id === payment.userId);
+    if (u) {
+      u.membershipTier = tier;
+      u.billingCycle = cycle;
+    }
+  } else if (payment.paymentType === 'listing_boost') {
+    const listing = store.listings.find((l) => l.id === payment.referenceId);
+    if (listing) listing.featured = true;
+  } else if (payment.paymentType === 'trader_spotlight') {
+    const srv = store.services.find((s) => s.id === payment.referenceId);
+    if (srv) {
+      srv.featured = true;
+      srv.warrantyPartner = true;
+    }
+  } else if (payment.paymentType === 'service_deposit') {
+    const bk = store.bookings.find((b) => b.id === payment.referenceId);
+    if (bk) {
+      bk.depositPaid = true;
+      if (bk.status === 'requested') bk.status = 'confirmed';
+    }
+  }
+  payment.fulfilled = true;
+}
+
 const app = express();
+
+// Raw Stripe webhook handler must precede express.json()
+app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), (req, res) => {
+  if (!stripeClient || !process.env.STRIPE_WEBHOOK_SECRET) {
+    return res.status(200).json({ received: true, mode: 'sandbox' });
+  }
+  try {
+    const sig = req.headers['stripe-signature'];
+    const event = stripeClient.webhooks.constructEvent(req.body, sig, process.env.STRIPE_WEBHOOK_SECRET);
+    if (event.type === 'checkout.session.completed') {
+      const session = event.data.object;
+      const payment = (store.payments || []).find((p) => p.sessionId === session.id);
+      if (payment) {
+        payment.status = 'succeeded';
+        payment.paymentIntentId = typeof session.payment_intent === 'string' ? session.payment_intent : '';
+        fulfillPaymentEntitlement(payment);
+        persistStore();
+      }
+    }
+    res.json({ received: true });
+  } catch (err) {
+    res.status(400).send(`Webhook Error: ${err instanceof Error ? err.message : 'Invalid signature'}`);
+  }
+});
+
 app.use(express.json({ limit: '4mb' }));
 
 // --- SEO & GEO INDEXABLE ENDPOINTS ---
@@ -537,6 +631,12 @@ app.get('/api/bootstrap', (req, res) => {
   res.json({
     ...publicStore,
     currentUser,
+    stripeGateway: {
+      liveConfigured: Boolean(stripeClient),
+      publishableKeyConfigured: Boolean(process.env.STRIPE_PUBLISHABLE_KEY),
+      webhookConfigured: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
+      mode: stripeClient ? 'Stripe API Connected' : 'Stripe Test Sandbox (Ready for STRIPE_SECRET_KEY)',
+    },
     whatsappConfig: {
       cloudApiConfigured: Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID),
       mode:
@@ -1695,6 +1795,296 @@ app.post('/api/agent/autopilot', (_req, res) => {
   }
   persistStore();
   res.status(201).json({ executedCount: runs.length, runs });
+});
+
+// --- STRIPE PAYMENT GATEWAY ---
+app.post('/api/payments/create-checkout-session', async (req, res) => {
+  const { paymentType, referenceId, billingCycle } = req.body || {};
+  const stripeCfg = store.frontendConfig?.stripeConfig || createDefaultFrontendConfig().stripeConfig;
+  const user = getCurrentUser(req);
+
+  let itemTitle = '';
+  let amount = 0;
+  let cycle = billingCycle === 'annual' ? 'annual' : 'monthly';
+
+  if (paymentType === 'membership') {
+    const plan = store.membershipPlans.find((p) => p.id === referenceId);
+    if (!plan || plan.id === 'free') {
+      return res.status(400).json({ error: 'Select a paid membership plan (Plus or Family Pro) for Stripe Checkout.' });
+    }
+    amount = cycle === 'annual' ? Number(plan.annualPrice) : Number(plan.monthlyPrice);
+    itemTitle = `${plan.name} Membership (${cycle === 'annual' ? 'Annual' : 'Monthly'})`;
+  } else if (paymentType === 'listing_boost') {
+    const listing = store.listings.find((l) => l.id === referenceId);
+    if (!listing) return res.status(404).json({ error: 'Listing not found.' });
+    amount = Number(stripeCfg.listingBoostPrice) || 19.99;
+    itemTitle = `Featured Gallery Boost (30 Days) — ${listing.title}`;
+  } else if (paymentType === 'trader_spotlight') {
+    const srv = store.services.find((s) => s.id === referenceId);
+    if (!srv) return res.status(404).json({ error: 'Trade service not found.' });
+    amount = Number(stripeCfg.traderSpotlightPrice) || 29.99;
+    itemTitle = `Local Trader Verified Spotlight (30 Days) — ${srv.businessName}`;
+  } else if (paymentType === 'service_deposit') {
+    const bk = store.bookings.find((b) => b.id === referenceId);
+    if (!bk) return res.status(404).json({ error: 'Booking not found.' });
+    amount = Number(stripeCfg.serviceDepositPrice) || 25.0;
+    itemTitle = `Refundable Booking Deposit — ${bk.businessName}`;
+  } else {
+    return res.status(400).json({ error: 'Unsupported payment type.' });
+  }
+
+  amount = Math.round(amount * 100) / 100;
+  const customerName = user?.name || store.profile.memberName;
+  const customerEmail = user?.email || 'member@home365.uk';
+  const customerRole = user?.userType || store.profile.userType || 'homeowner';
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+
+  if (stripeClient) {
+    try {
+      const session = await stripeClient.checkout.sessions.create({
+        mode: 'payment',
+        payment_method_types: ['card'],
+        customer_email: customerEmail,
+        line_items: [
+          {
+            price_data: {
+              currency: 'gbp',
+              product_data: { name: itemTitle },
+              unit_amount: Math.round(amount * 100),
+            },
+            quantity: 1,
+          },
+        ],
+        metadata: {
+          paymentType,
+          referenceId: String(referenceId || ''),
+          billingCycle: cycle,
+          userId: user?.id || 'guest',
+        },
+        success_url: `${baseUrl}/?payment_status=success&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${baseUrl}/?payment_status=cancelled`,
+      });
+
+      const payment = {
+        id: makeId('pay'),
+        sessionId: session.id,
+        userId: user?.id || 'guest',
+        customerName,
+        customerEmail,
+        userType: customerRole,
+        paymentType,
+        billingCycle: cycle,
+        itemTitle,
+        amount,
+        currency: 'GBP',
+        status: 'pending',
+        gatewayMode: 'Stripe Checkout API',
+        cardLast4: '',
+        referenceId: String(referenceId || ''),
+        fulfilled: false,
+        createdAt: new Date().toISOString(),
+      };
+      store.payments.unshift(payment);
+      persistStore();
+      return res.status(201).json({ mode: 'stripe_live', checkoutUrl: session.url, sessionId: session.id, payment });
+    } catch (err) {
+      return res.status(502).json({
+        error: `Stripe Checkout session error: ${err instanceof Error ? err.message : 'Unable to reach Stripe'}`,
+      });
+    }
+  }
+
+  // Local Stripe Test Sandbox Checkout Session
+  const sessionId = `cs_test_${crypto.randomBytes(8).toString('hex')}`;
+  const payment = {
+    id: makeId('pay'),
+    sessionId,
+    userId: user?.id || 'guest',
+    customerName,
+    customerEmail,
+    userType: customerRole,
+    paymentType,
+    billingCycle: cycle,
+    itemTitle,
+    amount,
+    currency: 'GBP',
+    status: 'pending',
+    gatewayMode: 'Stripe Test Sandbox',
+    cardLast4: '',
+    referenceId: String(referenceId || ''),
+    fulfilled: false,
+    createdAt: new Date().toISOString(),
+  };
+  store.payments.unshift(payment);
+  persistStore();
+  return res.status(201).json({ mode: 'stripe_sandbox', sessionId, payment });
+});
+
+app.post('/api/payments/confirm-sandbox', (req, res) => {
+  const { sessionId, cardLast4, cardholderName, billingEmail } = req.body || {};
+  const payment = (store.payments || []).find((p) => p.sessionId === sessionId);
+  if (!payment) return res.status(404).json({ error: 'Checkout session not found.' });
+  const digits = String(cardLast4 || '4242').replace(/[^\d]/g, '').slice(-4) || '4242';
+  payment.status = 'succeeded';
+  payment.cardLast4 = digits;
+  if (cardholderName) payment.customerName = cleanString(cardholderName, 70);
+  if (billingEmail) payment.customerEmail = cleanString(billingEmail, 120);
+  fulfillPaymentEntitlement(payment);
+  persistStore();
+  res.json({ ok: true, payment, profile: store.profile });
+});
+
+app.post('/api/payments/verify-session', async (req, res) => {
+  const { sessionId } = req.body || {};
+  const payment = (store.payments || []).find((p) => p.sessionId === sessionId);
+  if (!payment) return res.status(404).json({ error: 'Payment session not found.' });
+  if (stripeClient && !String(sessionId).startsWith('cs_test_local')) {
+    try {
+      const session = await stripeClient.checkout.sessions.retrieve(sessionId);
+      if (session.payment_status === 'paid') {
+        payment.status = 'succeeded';
+        payment.paymentIntentId = typeof session.payment_intent === 'string' ? session.payment_intent : '';
+        fulfillPaymentEntitlement(payment);
+        persistStore();
+      }
+    } catch (err) {
+      return res.status(502).json({ error: err instanceof Error ? err.message : 'Unable to verify Stripe session' });
+    }
+  }
+  res.json({ payment, profile: store.profile });
+});
+
+// --- ADMIN STUDIO (FRONTEND CMS, USERS & STRIPE MANAGEMENT) ---
+app.get('/api/admin/overview', requireAdmin, (_req, res) => {
+  const payments = store.payments || [];
+  const succeeded = payments.filter((p) => p.status === 'succeeded');
+  const grossRevenue = Math.round(succeeded.reduce((s, p) => s + Number(p.amount || 0), 0) * 100) / 100;
+  const revenueByType = {};
+  for (const p of succeeded) {
+    revenueByType[p.paymentType] = Math.round(((revenueByType[p.paymentType] || 0) + Number(p.amount || 0)) * 100) / 100;
+  }
+  res.json({
+    users: store.users.map(sanitizeUser),
+    frontendConfig: store.frontendConfig,
+    membershipPlans: store.membershipPlans,
+    payments,
+    metrics: {
+      totalUsers: store.users.length,
+      grossRevenue,
+      succeededCount: succeeded.length,
+      refundedCount: payments.filter((p) => p.status === 'refunded').length,
+      revenueByType,
+      listingsCount: store.listings.length,
+      servicesCount: store.services.length,
+      dealsCount: (store.deals || []).length,
+      guidesCount: (store.contentGuides || []).length,
+    },
+  });
+});
+
+app.patch('/api/admin/frontend', requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const cfg = store.frontendConfig || createDefaultFrontendConfig();
+  if (body.siteName) cfg.siteName = cleanString(body.siteName, 40);
+  if (body.tagline !== undefined) cfg.tagline = cleanString(body.tagline, 60);
+  if (body.supportEmail) cfg.supportEmail = cleanString(body.supportEmail, 100);
+  if (['forest', 'navy', 'terracotta', 'emerald'].includes(body.themePreset)) {
+    cfg.themePreset = body.themePreset;
+  }
+  if (body.announcementEnabled !== undefined) cfg.announcementEnabled = Boolean(body.announcementEnabled);
+  if (body.announcementText !== undefined) cfg.announcementText = cleanString(body.announcementText, 240);
+  if (body.announcementCtaLabel !== undefined) cfg.announcementCtaLabel = cleanString(body.announcementCtaLabel, 40);
+  if (body.announcementCtaTab) cfg.announcementCtaTab = cleanString(body.announcementCtaTab, 30);
+  if (body.heroHeadline) cfg.heroHeadline = cleanString(body.heroHeadline, 140);
+  if (body.heroSubtitle !== undefined) cfg.heroSubtitle = cleanString(body.heroSubtitle, 360);
+  if (body.heroPrimaryCta) cfg.heroPrimaryCta = cleanString(body.heroPrimaryCta, 40);
+  if (body.enabledModules && typeof body.enabledModules === 'object') {
+    cfg.enabledModules = { ...cfg.enabledModules, ...body.enabledModules };
+  }
+  if (body.stripeConfig && typeof body.stripeConfig === 'object') {
+    cfg.stripeConfig = {
+      ...cfg.stripeConfig,
+      ...body.stripeConfig,
+      listingBoostPrice: Math.max(1, Number(body.stripeConfig.listingBoostPrice ?? cfg.stripeConfig.listingBoostPrice)),
+      traderSpotlightPrice: Math.max(
+        1,
+        Number(body.stripeConfig.traderSpotlightPrice ?? cfg.stripeConfig.traderSpotlightPrice)
+      ),
+      serviceDepositPrice: Math.max(
+        1,
+        Number(body.stripeConfig.serviceDepositPrice ?? cfg.stripeConfig.serviceDepositPrice)
+      ),
+    };
+  }
+  store.frontendConfig = cfg;
+  persistStore();
+  res.json(cfg);
+});
+
+app.patch('/api/admin/plans/:id', requireAdmin, (req, res) => {
+  const plan = store.membershipPlans.find((p) => p.id === req.params.id);
+  if (!plan) return res.status(404).json({ error: 'Plan not found' });
+  const { monthlyPrice, annualPrice, badge, tagline } = req.body || {};
+  if (monthlyPrice !== undefined && Number.isFinite(Number(monthlyPrice)) && Number(monthlyPrice) >= 0) {
+    plan.monthlyPrice = Math.round(Number(monthlyPrice) * 100) / 100;
+  }
+  if (annualPrice !== undefined && Number.isFinite(Number(annualPrice)) && Number(annualPrice) >= 0) {
+    plan.annualPrice = Math.round(Number(annualPrice) * 100) / 100;
+  }
+  if (badge !== undefined) plan.badge = cleanString(badge, 50);
+  if (tagline !== undefined) plan.tagline = cleanString(tagline, 180);
+  persistStore();
+  res.json(plan);
+});
+
+app.patch('/api/admin/users/:id', requireAdmin, (req, res) => {
+  const user = store.users.find((u) => u.id === req.params.id);
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  const { userType, membershipTier } = req.body || {};
+  if (['homeowner', 'tenant', 'local_trader', 'community_host', 'admin'].includes(userType)) {
+    user.userType = userType;
+  }
+  if (['free', 'plus', 'family_pro'].includes(membershipTier)) {
+    user.membershipTier = membershipTier;
+  }
+  persistStore();
+  res.json(sanitizeUser(user));
+});
+
+app.post('/api/admin/payments/:id/refund', requireAdmin, async (req, res) => {
+  const payment = (store.payments || []).find((p) => p.id === req.params.id);
+  if (!payment) return res.status(404).json({ error: 'Payment not found' });
+  if (payment.status === 'refunded') return res.json(payment);
+  if (stripeClient && payment.paymentIntentId) {
+    try {
+      await stripeClient.refunds.create({ payment_intent: payment.paymentIntentId });
+    } catch (err) {
+      return res.status(502).json({ error: err instanceof Error ? err.message : 'Stripe refund failed' });
+    }
+  }
+  payment.status = 'refunded';
+  payment.refundedAt = new Date().toISOString();
+  persistStore();
+  res.json(payment);
+});
+
+app.delete('/api/admin/content/:collection/:id', requireAdmin, (req, res) => {
+  const allowed = {
+    listings: 'listings',
+    deals: 'deals',
+    contentGuides: 'contentGuides',
+    securityAlerts: 'securityAlerts',
+    discussions: 'discussions',
+  };
+  const key = allowed[req.params.collection];
+  if (!key || !Array.isArray(store[key])) {
+    return res.status(400).json({ error: 'Unsupported moderation collection.' });
+  }
+  const idx = store[key].findIndex((item) => item.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: 'Item not found.' });
+  store[key].splice(idx, 1);
+  persistStore();
+  res.json({ ok: true });
 });
 
 // Serve built frontend static assets

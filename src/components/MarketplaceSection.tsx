@@ -4,6 +4,7 @@ import {
   Car,
   ChevronLeft,
   ChevronRight,
+  CreditCard,
   Heart,
   Home,
   Images,
@@ -11,18 +12,28 @@ import {
   MessageCircle,
   Plus,
   Search,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { apiRequest, formatGBP, formatShortDate } from '../lib/api';
 import type { MarketplaceListing } from '../types/portal';
+import type { StripeCheckoutIntent } from './StripeCheckoutModal';
 
 interface MarketplaceSectionProps {
   listings: MarketplaceListing[];
+  boostPrice?: number;
+  onStartCheckout?: (intent: StripeCheckoutIntent) => void;
   onRefresh: () => Promise<void>;
   onToast: (msg: string, link?: { label: string; href: string }) => void;
 }
 
-export function MarketplaceSection({ listings, onRefresh, onToast }: MarketplaceSectionProps) {
+export function MarketplaceSection({
+  listings,
+  boostPrice = 19.99,
+  onStartCheckout,
+  onRefresh,
+  onToast,
+}: MarketplaceSectionProps) {
   const [typeFilter, setTypeFilter] = useState<'all' | 'car' | 'house' | 'saved'>('all');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<MarketplaceListing | null>(null);
@@ -204,6 +215,11 @@ export function MarketplaceSection({ listings, onRefresh, onToast }: Marketplace
                     <span className="badge badge-brand">
                       {item.type === 'car' ? 'Car for Sale' : 'House for Sale'}
                     </span>
+                    {item.featured && (
+                      <span className="badge badge-warm">
+                        <Sparkles size={12} /> Featured
+                      </span>
+                    )}
                     {item.verified && (
                       <span className="badge" style={{ background: 'rgba(255,255,255,0.92)', color: 'var(--brand-ink)' }}>
                         <BadgeCheck size={13} /> Verified
@@ -303,9 +319,26 @@ export function MarketplaceSection({ listings, onRefresh, onToast }: Marketplace
                   <span style={{ fontSize: '0.8rem', color: 'var(--ink-tertiary)' }}>
                     {item.inquiries} {item.inquiries === 1 ? 'inquiry' : 'inquiries'}
                   </span>
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {!item.featured && onStartCheckout && (
+                      <button
+                        id={`boost-listing-${item.id}`}
+                        className="btn btn-secondary btn-sm"
+                        onClick={() =>
+                          onStartCheckout({
+                            paymentType: 'listing_boost',
+                            referenceId: item.id,
+                            title: `Featured Gallery Boost — ${item.title}`,
+                            subtitle: '30-day Featured placement across Home365AI Cars & Homes Gallery',
+                            amount: boostPrice,
+                          })
+                        }
+                      >
+                        <CreditCard size={13} /> Boost {formatGBP(boostPrice, true)}
+                      </button>
+                    )}
                     <button className="btn btn-secondary btn-sm" onClick={() => openGalleryModal(item, idx)}>
-                      <Images size={14} /> Open Gallery
+                      <Images size={14} /> Gallery
                     </button>
                     <button className="btn btn-whatsapp btn-sm" onClick={() => sendWhatsAppInquiry(item)}>
                       <MessageCircle size={14} /> WhatsApp

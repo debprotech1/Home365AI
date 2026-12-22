@@ -37,6 +37,13 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
     setError(null);
   }
 
+  function fillDemoAdmin() {
+    setMode('login');
+    setEmail('admin@home365.uk');
+    setPassword('admin365demo');
+    setError(null);
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setSubmitting(true);
@@ -241,10 +248,13 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
                 <div style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>Quick Demo Accounts by User Type:</div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <button id="fill-demo-homeowner" type="button" className="btn btn-secondary btn-sm" onClick={fillDemoHomeowner}>
-                    <ShieldCheck size={14} color="var(--brand)" /> Homeowner (priya@home365.uk)
+                    <ShieldCheck size={14} color="var(--brand)" /> Homeowner
                   </button>
                   <button id="fill-demo-trader" type="button" className="btn btn-secondary btn-sm" onClick={fillDemoTrader}>
-                    <Wrench size={14} color="var(--accent-warm)" /> Local Trader (callum@thamesideheating.uk)
+                    <Wrench size={14} color="var(--accent-warm)" /> Local Trader
+                  </button>
+                  <button id="fill-demo-admin" type="button" className="btn btn-primary btn-sm" onClick={fillDemoAdmin}>
+                    <ShieldCheck size={14} /> Admin (admin@home365.uk)
                   </button>
                 </div>
               </div>

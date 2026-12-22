@@ -1,40 +1,70 @@
 import { useState } from 'react';
-import { Check, Crown, ShieldCheck, Sparkles } from 'lucide-react';
+import { Check, CreditCard, Crown, Receipt, ShieldCheck, Sparkles } from 'lucide-react';
 import { apiRequest, formatGBP } from '../lib/api';
-import type { HouseholdProfile, MembershipPlan } from '../types/portal';
+import type { HouseholdProfile, MembershipPlan, PaymentRecord, StripeGatewayInfo } from '../types/portal';
+import type { StripeCheckoutIntent } from './StripeCheckoutModal';
 
 interface MembershipSectionProps {
   profile: HouseholdProfile;
   plans: MembershipPlan[];
+  payments: PaymentRecord[];
+  stripeGateway: StripeGatewayInfo;
+  onStartCheckout: (intent: StripeCheckoutIntent) => void;
   onRefresh: () => Promise<void>;
   onToast: (msg: string) => void;
 }
 
-export function MembershipSection({ profile, plans, onRefresh, onToast }: MembershipSectionProps) {
+export function MembershipSection({
+  profile,
+  plans,
+  payments,
+  stripeGateway,
+  onStartCheckout,
+  onRefresh,
+  onToast,
+}: MembershipSectionProps) {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>(profile.billingCycle || 'annual');
   const [updating, setUpdating] = useState<string | null>(null);
 
-  async function selectPlan(tier: MembershipPlan['id'], planName: string) {
-    setUpdating(tier);
-    try {
-      await apiRequest('/api/membership/select', {
-        method: 'POST',
-        body: JSON.stringify({ tier, billingCycle }),
-      });
-      await onRefresh();
-      onToast(`Membership updated to ${planName} (${billingCycle}).`);
-    } finally {
-      setUpdating(null);
+  async function handlePlanAction(plan: MembershipPlan) {
+    if (plan.id === 'free') {
+      setUpdating('free');
+      try {
+        await apiRequest('/api/membership/select', {
+          method: 'POST',
+          body: JSON.stringify({ tier: 'free', billingCycle }),
+        });
+        await onRefresh();
+        onToast('Switched to Home365 Free plan.');
+      } finally {
+        setUpdating(null);
+      }
+      return;
     }
+
+    const amount = billingCycle === 'annual' ? plan.annualPrice : plan.monthlyPrice;
+    onStartCheckout({
+      paymentType: 'membership',
+      referenceId: plan.id,
+      billingCycle,
+      title: `${plan.name} (${billingCycle === 'annual' ? 'Annual' : 'Monthly'})`,
+      subtitle: plan.tagline,
+      amount,
+    });
   }
 
   return (
     <>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Membership: Free &amp; Paid Services</h1>
+          <div style={{ display: 'flex', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
+            <span className="badge" style={{ background: '#635bff', color: '#ffffff' }}>
+              <CreditCard size={12} /> Powered by Stripe ({stripeGateway.mode})
+            </span>
+          </div>
+          <h1 className="page-title">Membership &amp; Stripe Billing</h1>
           <p className="page-subtitle">
-            Start free with core home bills, marketplace, and community features — upgrade anytime for automated warranty trader dispatch, fine alerts, and exclusive VIP vouchers.
+            Start free or pay securely via Stripe for Home365 Plus, Family Pro, Featured Car/House Boosts, Local Trader Spotlights, and refundable booking deposits.
           </p>
         </div>
         <div className="segmented" role="tablist" aria-label="Billing cycle">
@@ -104,9 +134,13 @@ export function MembershipSection({ profile, plans, onRefresh, onToast }: Member
               <button
                 id={`select-plan-${plan.id}`}
                 className={`btn ${isCurrent ? 'btn-secondary' : 'btn-primary'}`}
-                style={{ width: '100%' }}
+                style={
+                  !isCurrent && plan.id !== 'free'
+                    ? { width: '100%', background: '#635bff', color: '#ffffff' }
+                    : { width: '100%' }
+                }
                 disabled={updating === plan.id}
-                onClick={() => selectPlan(plan.id, plan.name)}
+                onClick={() => handlePlanAction(plan)}
               >
                 {isCurrent
                   ? 'Current Plan'
@@ -114,7 +148,11 @@ export function MembershipSection({ profile, plans, onRefresh, onToast }: Member
                   ? 'Updating...'
                   : plan.id === 'free'
                   ? 'Switch to Free'
-                  : `Activate ${plan.name}`}
+                  : (
+                    <>
+                      <CreditCard size={15} /> Pay {formatGBP(displayPrice, billingCycle === 'monthly')} via Stripe
+                    </>
+                  )}
               </button>
             </article>
           );
@@ -124,32 +162,35 @@ export function MembershipSection({ profile, plans, onRefresh, onToast }: Member
       <section className="surface surface-pad">
         <div className="surface-header">
           <div>
-            <h2 className="section-heading">Why Plus Pays for Itself</h2>
-            <p className="section-meta">Estimated annual member value compared to £95/yr Home365 Plus membership</p>
+            <h2 className="section-heading">Recent Stripe Payments &amp; Receipts</h2>
+            <p className="section-meta">Memberships, featured car/property boosts, trader spotlights &amp; booking deposits</p>
           </div>
+          <Receipt size={18} color="var(--brand)" />
         </div>
-        <div className="kpi-grid">
-          <div className="kpi-card">
-            <div className="kpi-label">Avoided PCN / MOT Fines</div>
-            <div className="kpi-value mono">£130–£1,000</div>
-            <div className="kpi-sub">Automated 14-day PCN, ULEZ &amp; MOT WhatsApp alerts</div>
+        {payments.length === 0 ? (
+          <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>No Stripe transactions recorded yet.</p>
+        ) : (
+          <div className="ledger-list">
+            {payments.slice(0, 8).map((pay) => (
+              <div key={pay.id} className="ledger-row">
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: 600, fontSize: '0.94rem' }}>{pay.itemTitle}</span>
+                    <span className={`badge ${pay.status === 'succeeded' ? 'badge-brand' : pay.status === 'refunded' ? 'badge-danger' : 'badge-warning'}`}>
+                      {pay.status}
+                    </span>
+                  </div>
+                  <div className="mono" style={{ fontSize: '0.76rem', color: 'var(--ink-tertiary)', marginTop: 3 }}>
+                    {pay.customerName} • {pay.sessionId} • {new Date(pay.createdAt).toLocaleDateString('en-GB')}
+                  </div>
+                </div>
+                <div className="mono" style={{ fontWeight: 700, fontSize: '0.98rem' }}>
+                  {formatGBP(pay.amount, true)}
+                </div>
+              </div>
+            ))}
           </div>
-          <div className="kpi-card">
-            <div className="kpi-label">Warranty Pre-Expiry Saves</div>
-            <div className="kpi-value mono">£350+/yr</div>
-            <div className="kpi-sub">Auto-assigning local Gas Safe &amp; EV engineers before cover lapses</div>
-          </div>
-          <div className="kpi-card">
-            <div className="kpi-label">VIP Vouchers &amp; Cashback</div>
-            <div className="kpi-value mono">£290+/yr</div>
-            <div className="kpi-sub">Exclusive broadband, EV charger, trade &amp; family travel codes</div>
-          </div>
-          <div className="kpi-card">
-            <div className="kpi-label">Homeowner / Tenant Switches</div>
-            <div className="kpi-value mono">£1,200+/yr</div>
-            <div className="kpi-sub">Tailored UK mortgage, rent, energy &amp; Tax-Free Childcare playbooks</div>
-          </div>
-        </div>
+        )}
       </section>
     </>
   );
