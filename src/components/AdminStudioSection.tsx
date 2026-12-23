@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
+  Activity,
+  BadgeCheck,
+  Ban,
   CheckCircle2,
   Copy,
   CreditCard,
   Crown,
+  Download,
   ExternalLink,
   Globe,
   KeyRound,
   Lock,
+  Megaphone,
   Palette,
   RefreshCw,
   RotateCcw,
@@ -16,12 +21,14 @@ import {
   ShieldCheck,
   Sliders,
   Sparkles,
+  Star,
   Trash2,
   Users,
   Wand2,
 } from 'lucide-react';
 import { apiRequest, formatGBP } from '../lib/api';
 import type {
+  AdminAuditEntry,
   AuthUser,
   FrontendConfig,
   MembershipPlan,
@@ -39,6 +46,17 @@ interface AdminOverviewResponse {
   payments: PaymentRecord[];
   stripeGateway: StripeGatewayInfo;
   sitemapSummary: SeoSitemapSummary;
+  adminAuditLog?: AdminAuditEntry[];
+  systemHealth?: {
+    uptimeSeconds: number;
+    nodeVersion: string;
+    datastoreBytes: number;
+    sitemapUrls: number;
+    stripeMode: string;
+    whatsappMode: string;
+    aiEngineMode: string;
+    collections: Record<string, number>;
+  };
   metrics: {
     totalUsers: number;
     grossRevenue: number;
@@ -86,6 +104,12 @@ const AI_TOPIC_PRESETS: { label: string; contentType: AiContentType; topic: stri
     postcode: 'TW9',
   },
   {
+    label: 'Job Loss & Redundancy Support Guide',
+    contentType: 'guide',
+    topic: 'UK Job Loss Support: New Style JSA, Universal Credit & Mortgage Charter Guide',
+    postcode: 'TW9',
+  },
+  {
     label: 'Council Tax & Renter Rights Guide',
     contentType: 'guide',
     topic: 'UK Council Tax Band Check, Single-Person Discount & Tenant Bill Savings',
@@ -95,12 +119,6 @@ const AI_TOPIC_PRESETS: { label: string; contentType: AiContentType; topic: stri
     label: 'Local Trader Voucher Deal',
     contentType: 'deal',
     topic: 'Thameside Heating 20% Off Annual Boiler & Smart Thermostat Service',
-    postcode: 'TW9',
-  },
-  {
-    label: 'Neighbourhood Swap & Repair Event',
-    contentType: 'event',
-    topic: 'Richmond Family Repair Cafe & Energy Bill Drop-In Clinic',
     postcode: 'TW9',
   },
   {
@@ -118,7 +136,7 @@ export function AdminStudioSection({
   onOpenAdminLogin,
   onToast,
 }: AdminStudioSectionProps) {
-  const [adminTab, setAdminTab] = useState<'cms' | 'ai_content' | 'stripe' | 'plans' | 'users'>('cms');
+  const [adminTab, setAdminTab] = useState<'cms' | 'ai_content' | 'stripe' | 'plans' | 'users' | 'ops'>('cms');
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -150,6 +168,20 @@ export function AdminStudioSection({
   const [draftSummary, setDraftSummary] = useState('');
   const [draftBody, setDraftBody] = useState('');
   const [lastPublishedUrl, setLastPublishedUrl] = useState<string | null>(null);
+
+  // Platform Ops & Broadcast State
+  const [bcTitle, setBcTitle] = useState('');
+  const [bcMessage, setBcMessage] = useState('');
+  const [bcCategory, setBcCategory] = useState('Energy & Bills');
+  const [bcUrgency, setBcUrgency] = useState<'action_needed' | 'new_rule' | 'money_saver'>('action_needed');
+  const [bcSendUpdates, setBcSendUpdates] = useState(true);
+  const [bcUpdateBanner, setBcUpdateBanner] = useState(false);
+  const [bcLogWa, setBcLogWa] = useState(true);
+  const [bcSending, setBcSending] = useState(false);
+  const [bcResult, setBcResult] = useState<{ dedicatedPath?: string; waLink?: string } | null>(null);
+
+  // Moderation collection switcher
+  const [modCollection, setModCollection] = useState<'listings' | 'services' | 'deals' | 'contentGuides' | 'latestUpdates' | 'discussions'>('listings');
 
   const isAdmin = data.currentUser?.userType === 'admin';
   const liveStripe = overview?.stripeGateway || stripeGateway;
@@ -398,6 +430,60 @@ export function AdminStudioSection({
     onToast(`Removed "${label}" from ${collection}.`);
   }
 
+  async function toggleUserSuspend(u: AuthUser) {
+    await apiRequest(`/api/admin/users/${u.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ suspended: !u.suspended }),
+    });
+    await Promise.all([onRefresh(), loadAdmin()]);
+    onToast(u.suspended ? `Reactivated ${u.email}.` : `Suspended ${u.email}.`);
+  }
+
+  async function toggleTraderVerify(serviceId: string, patch: { warrantyPartner?: boolean; featured?: boolean }, name: string) {
+    await apiRequest(`/api/admin/services/${serviceId}/verify`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+    await Promise.all([onRefresh(), loadAdmin()]);
+    onToast(`Updated trader verification/spotlight for ${name}.`);
+  }
+
+  async function toggleListingFlag(listingId: string, patch: { verified?: boolean; featured?: boolean }, title: string) {
+    await apiRequest(`/api/admin/listings/${listingId}/toggle`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+    await Promise.all([onRefresh(), loadAdmin()]);
+    onToast(`Updated flags on "${title}".`);
+  }
+
+  async function handleBroadcast(e: FormEvent) {
+    e.preventDefault();
+    setBcSending(true);
+    setBcResult(null);
+    try {
+      const res = await apiRequest<{ ok: boolean; dedicatedPath?: string; waLink?: string }>('/api/admin/broadcast', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: bcTitle,
+          message: bcMessage,
+          category: bcCategory,
+          urgency: bcUrgency,
+          sendToUpdates: bcSendUpdates,
+          updateBanner: bcUpdateBanner,
+          logWhatsapp: bcLogWa,
+        }),
+      });
+      setBcResult(res);
+      setBcTitle('');
+      setBcMessage('');
+      await Promise.all([onRefresh(), loadAdmin()]);
+      onToast('Platform broadcast published across selected channels!');
+    } finally {
+      setBcSending(false);
+    }
+  }
+
   function copyWebhookUrl() {
     const url = liveStripe.webhookUrl || `${window.location.origin}/api/payments/webhook`;
     if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
@@ -427,9 +513,9 @@ export function AdminStudioSection({
               </a>
             )}
           </div>
-          <h1 className="page-title">Admin Studio: Frontend CMS, AI Content &amp; Stripe Gateway</h1>
+          <h1 className="page-title">Admin Studio: CMS, AI Content, Stripe &amp; Platform Ops</h1>
           <p className="page-subtitle">
-            Manage live site branding, generate SEO/GEO content with AI, configure Stripe API keys &amp; webhooks, monitor auto-indexed sitemap URLs, and manage users.
+            Manage live site branding, generate SEO/GEO content with AI, configure Stripe API keys, broadcast UK updates, verify traders, export CSV/JSON backups, and inspect the Admin Audit Log.
           </p>
         </div>
         <div className="header-actions">
@@ -459,9 +545,9 @@ export function AdminStudioSection({
             <div className="kpi-sub">Home Members, Local Traders &amp; Admins</div>
           </div>
           <div className="kpi-card">
-            <div className="kpi-label">Deals &amp; SEO Guides</div>
-            <div className="kpi-value mono">{overview.metrics.dealsCount + overview.metrics.guidesCount}</div>
-            <div className="kpi-sub">{overview.metrics.dealsCount} vouchers • {overview.metrics.guidesCount} guides</div>
+            <div className="kpi-label">Admin Audit Events</div>
+            <div className="kpi-value mono">{(overview.adminAuditLog || []).length}</div>
+            <div className="kpi-sub">Tracked security &amp; ops history</div>
           </div>
         </section>
       )}
@@ -473,19 +559,23 @@ export function AdminStudioSection({
         </button>
         <button id="admin-tab-ai-content" role="tab" aria-selected={adminTab === 'ai_content'} className={`seg-btn ${adminTab === 'ai_content' ? 'active' : ''}`} onClick={() => setAdminTab('ai_content')}>
           <Wand2 size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-          AI Content Studio &amp; SEO
+          AI Content &amp; SEO
         </button>
         <button id="admin-tab-stripe" role="tab" aria-selected={adminTab === 'stripe'} className={`seg-btn ${adminTab === 'stripe' ? 'active' : ''}`} onClick={() => setAdminTab('stripe')}>
           <CreditCard size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-          Stripe Keys &amp; Payments ({overview?.payments.length || 0})
+          Stripe ({overview?.payments.length || 0})
         </button>
         <button id="admin-tab-plans" role="tab" aria-selected={adminTab === 'plans'} className={`seg-btn ${adminTab === 'plans' ? 'active' : ''}`} onClick={() => setAdminTab('plans')}>
           <Crown size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-          Membership Pricing
+          Plans
         </button>
         <button id="admin-tab-users" role="tab" aria-selected={adminTab === 'users'} className={`seg-btn ${adminTab === 'users' ? 'active' : ''}`} onClick={() => setAdminTab('users')}>
           <Users size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
           Users &amp; Moderation ({overview?.users.length || 0})
+        </button>
+        <button id="admin-tab-ops" role="tab" aria-selected={adminTab === 'ops'} className={`seg-btn ${adminTab === 'ops' ? 'active' : ''}`} onClick={() => setAdminTab('ops')}>
+          <Activity size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
+          Platform Ops &amp; Backups
         </button>
       </div>
 
@@ -1146,29 +1236,33 @@ export function AdminStudioSection({
         </section>
       )}
 
-      {/* TAB 5: SIMPLIFIED USERS & MODERATION */}
+      {/* TAB 5: SIMPLIFIED USERS, TRADER VERIFICATION & MULTI-COLLECTION MODERATION */}
       {adminTab === 'users' && overview && (
         <div className="two-col">
           <section className="surface surface-pad">
             <div className="surface-header">
               <div>
-                <h2 className="section-heading">User Directory &amp; Simplified Roles</h2>
-                <p className="section-meta">3 clear roles: Home Member, Local Trader, and Admin</p>
+                <h2 className="section-heading">User Directory, Roles &amp; Access Control</h2>
+                <p className="section-meta">3 clear roles (Home Member, Local Trader, Admin) plus account suspend/reactivate</p>
               </div>
             </div>
             <div className="ledger-list">
               {overview.users.map((u) => {
                 const simpleRole: 'member' | 'local_trader' | 'admin' =
                   u.userType === 'admin' ? 'admin' : u.userType === 'local_trader' ? 'local_trader' : 'member';
+                const isSelf = u.id === data.currentUser?.id;
                 return (
                   <div key={u.id} className="ledger-row" style={{ flexWrap: 'wrap' }}>
                     <div>
-                      <div style={{ fontWeight: 600 }}>{u.name}</div>
+                      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <span style={{ fontWeight: 600 }}>{u.name}</span>
+                        {u.suspended && <span className="badge badge-danger">Suspended</span>}
+                      </div>
                       <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
                         {u.email} • {u.postcode} ({u.residencyType === 'tenant' ? 'Tenant' : 'Homeowner'})
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                       <select
                         className="select"
                         style={{ width: 'auto', padding: '5px 8px', fontSize: '0.82rem' }}
@@ -1191,6 +1285,16 @@ export function AdminStudioSection({
                         <option value="plus">Plus</option>
                         <option value="family_pro">Family Pro</option>
                       </select>
+                      {!isSelf && (
+                        <button
+                          id={`admin-suspend-${u.id}`}
+                          type="button"
+                          className={`btn btn-sm ${u.suspended ? 'btn-primary' : 'btn-danger-ghost'}`}
+                          onClick={() => toggleUserSuspend(u)}
+                        >
+                          <Ban size={12} /> {u.suspended ? 'Reactivate' : 'Suspend'}
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -1198,32 +1302,352 @@ export function AdminStudioSection({
             </div>
           </section>
 
-          <section className="surface surface-pad">
-            <div className="surface-header">
+          <section className="surface surface-pad" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div className="surface-header" style={{ marginBottom: 0 }}>
               <div>
-                <h2 className="section-heading">Quick Frontend Content Moderation</h2>
-                <p className="section-meta">Review and moderate active marketplace listings &amp; guides</p>
+                <h2 className="section-heading">Multi-Collection Moderation &amp; Verification</h2>
+                <p className="section-meta">Verify Local Traders, feature listings, or moderate any content hub</p>
               </div>
+              <select
+                id="admin-mod-collection"
+                className="select"
+                style={{ width: 'auto', minWidth: 165, fontSize: '0.82rem' }}
+                value={modCollection}
+                onChange={(e) =>
+                  setModCollection(
+                    e.target.value as 'listings' | 'services' | 'deals' | 'contentGuides' | 'latestUpdates' | 'discussions'
+                  )
+                }
+              >
+                <option value="listings">Marketplace Listings ({data.listings.length})</option>
+                <option value="services">Local Traders ({data.services.length})</option>
+                <option value="deals">Deals &amp; Vouchers ({(data.deals || []).length})</option>
+                <option value="contentGuides">SEO Guides ({(data.contentGuides || []).length})</option>
+                <option value="latestUpdates">Latest UK Updates ({(data.latestUpdates || []).length})</option>
+                <option value="discussions">Discussion Board ({data.discussions.length})</option>
+              </select>
             </div>
+
             <div className="ledger-list">
-              {data.listings.slice(0, 4).map((l) => (
-                <div key={l.id} className="ledger-row">
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{l.title}</div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--ink-tertiary)' }}>
-                      {formatGBP(l.price)} • {l.sellerName} {l.featured ? '• Featured ★' : ''}
+              {modCollection === 'listings' &&
+                data.listings.map((l) => (
+                  <div key={l.id} className="ledger-row">
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{l.title}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--ink-tertiary)' }}>
+                        {formatGBP(l.price)} • {l.sellerName} {l.featured ? '• Featured ★' : ''}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                      <button
+                        className={`btn btn-sm ${l.featured ? 'btn-primary' : 'btn-secondary'}`}
+                        onClick={() => toggleListingFlag(l.id, { featured: !l.featured }, l.title)}
+                      >
+                        <Star size={12} /> {l.featured ? 'Featured' : 'Feature'}
+                      </button>
+                      <button className="btn btn-danger-ghost btn-sm" onClick={() => moderateDelete('listings', l.id, l.title)}>
+                        <Trash2 size={14} />
+                      </button>
                     </div>
                   </div>
-                  <button
-                    className="btn btn-danger-ghost btn-sm"
-                    onClick={() => moderateDelete('listings', l.id, l.title)}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              ))}
+                ))}
+
+              {modCollection === 'services' &&
+                data.services.map((s) => (
+                  <div key={s.id} className="ledger-row">
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{s.businessName}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--ink-tertiary)' }}>
+                        {s.category} • {s.coverage} • {s.warrantyPartner ? 'Verified Partner ✓' : 'Standard'}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, flexShrink: 0, flexWrap: 'wrap' }}>
+                      <button
+                        id={`admin-verify-trader-${s.id}`}
+                        className={`btn btn-sm ${s.warrantyPartner ? 'btn-primary' : 'btn-secondary'}`}
+                        onClick={() => toggleTraderVerify(s.id, { warrantyPartner: !s.warrantyPartner }, s.businessName)}
+                      >
+                        <BadgeCheck size={12} /> {s.warrantyPartner ? 'Verified' : 'Verify'}
+                      </button>
+                      <button
+                        className={`btn btn-sm ${s.featured ? 'btn-primary' : 'btn-secondary'}`}
+                        onClick={() => toggleTraderVerify(s.id, { featured: !s.featured }, s.businessName)}
+                      >
+                        <Star size={12} /> {s.featured ? 'Spotlight' : 'Boost'}
+                      </button>
+                      <button className="btn btn-danger-ghost btn-sm" onClick={() => moderateDelete('services', s.id, s.businessName)}>
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+
+              {modCollection === 'deals' &&
+                (data.deals || []).map((d) => (
+                  <div key={d.id} className="ledger-row">
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{d.title}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--ink-tertiary)' }}>
+                        {d.brand} • Code {d.voucherCode} • {d.claims} claims
+                      </div>
+                    </div>
+                    <button className="btn btn-danger-ghost btn-sm" onClick={() => moderateDelete('deals', d.id, d.title)}>
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+
+              {modCollection === 'contentGuides' &&
+                (data.contentGuides || []).map((g) => (
+                  <div key={g.id} className="ledger-row">
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{g.title}</div>
+                      <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--ink-tertiary)' }}>
+                        /guides/{g.slug}
+                      </div>
+                    </div>
+                    <button className="btn btn-danger-ghost btn-sm" onClick={() => moderateDelete('contentGuides', g.id, g.title)}>
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+
+              {modCollection === 'latestUpdates' &&
+                (data.latestUpdates || []).map((u) => (
+                  <div key={u.id} className="ledger-row">
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{u.title}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--ink-tertiary)' }}>
+                        {u.source} • {u.effectiveDate}
+                      </div>
+                    </div>
+                    <button className="btn btn-danger-ghost btn-sm" onClick={() => moderateDelete('latestUpdates', u.id, u.title)}>
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+
+              {modCollection === 'discussions' &&
+                data.discussions.map((p) => (
+                  <div key={p.id} className="ledger-row">
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{p.title}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--ink-tertiary)' }}>
+                        {p.author} • {p.postcode} • {p.replies.length} replies
+                      </div>
+                    </div>
+                    <button className="btn btn-danger-ghost btn-sm" onClick={() => moderateDelete('discussions', p.id, p.title)}>
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
             </div>
           </section>
+        </div>
+      )}
+
+      {/* TAB 6: PLATFORM OPS, BROADCASTS, EXPORTS & AUDIT LOG */}
+      {adminTab === 'ops' && overview && (
+        <div className="two-col">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            {/* Multi-Channel Broadcast Composer */}
+            <section className="surface surface-pad" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="surface-header" style={{ marginBottom: 0 }}>
+                <div>
+                  <h2 className="section-heading">Multi-Channel Platform Broadcast</h2>
+                  <p className="section-meta">
+                    Publish urgent UK household updates simultaneously to Latest Updates (auto-indexed in sitemap), Global Banner &amp; WhatsApp
+                  </p>
+                </div>
+                <Megaphone size={18} color="var(--brand)" />
+              </div>
+
+              <form id="admin-broadcast-form" className="form-grid" onSubmit={handleBroadcast}>
+                <div className="form-field full">
+                  <label className="field-label" htmlFor="bc-title">Broadcast Headline</label>
+                  <input
+                    id="bc-title"
+                    className="input"
+                    required
+                    placeholder="e.g. Winter Energy Support & Job Loss Social Tariff Window Open"
+                    value={bcTitle}
+                    onChange={(e) => setBcTitle(e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label className="field-label" htmlFor="bc-cat">Category</label>
+                  <select id="bc-cat" className="select" value={bcCategory} onChange={(e) => setBcCategory(e.target.value)}>
+                    <option value="Energy & Bills">Energy &amp; Bills</option>
+                    <option value="Tax & Benefits">Tax &amp; Benefits</option>
+                    <option value="Housing & Rent">Housing &amp; Rent</option>
+                    <option value="Local Safety">Local Safety</option>
+                    <option value="Platform & UK Alert">Platform &amp; UK Alert</option>
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label className="field-label" htmlFor="bc-urg">Priority</label>
+                  <select
+                    id="bc-urg"
+                    className="select"
+                    value={bcUrgency}
+                    onChange={(e) => setBcUrgency(e.target.value as 'action_needed' | 'new_rule' | 'money_saver')}
+                  >
+                    <option value="action_needed">Action Needed</option>
+                    <option value="money_saver">Money Saver</option>
+                    <option value="new_rule">New UK Rule</option>
+                  </select>
+                </div>
+                <div className="form-field full">
+                  <label className="field-label" htmlFor="bc-msg">Message Details</label>
+                  <textarea
+                    id="bc-msg"
+                    className="textarea"
+                    rows={3}
+                    required
+                    placeholder="Clear, actionable update for all UK households on Home365AI..."
+                    value={bcMessage}
+                    onChange={(e) => setBcMessage(e.target.value)}
+                  />
+                </div>
+                <div className="form-field full" style={{ gap: 8 }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.84rem', fontWeight: 600 }}>
+                    <input type="checkbox" checked={bcSendUpdates} onChange={(e) => setBcSendUpdates(e.target.checked)} />
+                    Publish to Latest UK Updates &amp; Auto-Index in /sitemap.xml
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.84rem', fontWeight: 600 }}>
+                    <input type="checkbox" checked={bcUpdateBanner} onChange={(e) => setBcUpdateBanner(e.target.checked)} />
+                    Pin to Global Top Announcement Banner
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.84rem', fontWeight: 600 }}>
+                    <input type="checkbox" checked={bcLogWa} onChange={(e) => setBcLogWa(e.target.checked)} />
+                    Log &amp; Generate WhatsApp Broadcast Link
+                  </label>
+                </div>
+                <div className="form-field full">
+                  <button id="admin-broadcast-submit-btn" type="submit" className="btn btn-primary" disabled={bcSending}>
+                    <Send size={14} /> {bcSending ? 'Broadcasting...' : 'Publish Multi-Channel Broadcast'}
+                  </button>
+                </div>
+              </form>
+
+              {bcResult && (
+                <div id="admin-broadcast-result" className="scheme-callout" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                  <span style={{ fontWeight: 600, color: 'var(--brand-ink)' }}>
+                    Broadcast live{bcResult.dedicatedPath ? ` at ${bcResult.dedicatedPath}` : ''}!
+                  </span>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {bcResult.dedicatedPath && (
+                      <a className="btn btn-secondary btn-sm" href={bcResult.dedicatedPath} target="_blank" rel="noopener noreferrer">
+                        Open Update <ExternalLink size={12} />
+                      </a>
+                    )}
+                    {bcResult.waLink && (
+                      <a className="btn btn-whatsapp btn-sm" href={bcResult.waLink} target="_blank" rel="noopener noreferrer">
+                        Share on WhatsApp
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* One-Click Data Exports & Backups */}
+            <section className="surface surface-pad" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="surface-header" style={{ marginBottom: 0 }}>
+                <div>
+                  <h2 className="section-heading">Platform Backups &amp; Accounting Exports</h2>
+                  <p className="section-meta">Download sanitized JSON datastore backups or CSV reports for users &amp; Stripe revenue</p>
+                </div>
+                <Download size={18} color="var(--brand)" />
+              </div>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <a id="admin-export-backup" className="btn btn-primary btn-sm" href="/api/admin/export/backup" download>
+                  <Download size={14} /> Full JSON Backup
+                </a>
+                <a id="admin-export-users" className="btn btn-secondary btn-sm" href="/api/admin/export/users.csv" download>
+                  <Download size={14} /> Users CSV ({overview.users.length})
+                </a>
+                <a id="admin-export-payments" className="btn btn-secondary btn-sm" href="/api/admin/export/payments.csv" download>
+                  <Download size={14} /> Stripe Payments CSV ({overview.payments.length})
+                </a>
+              </div>
+            </section>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            {/* Live System Health & Diagnostics */}
+            {overview.systemHealth && (
+              <section className="surface surface-pad" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div className="surface-header" style={{ marginBottom: 0 }}>
+                  <div>
+                    <h2 className="section-heading">Live System Health &amp; Diagnostics</h2>
+                    <p className="section-meta">Runtime status, storage footprint, and active integrations</p>
+                  </div>
+                  <span className="badge badge-brand">Healthy</span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, fontSize: '0.8rem' }}>
+                  <div style={{ padding: '9px 11px', borderRadius: 10, background: 'var(--bg-subtle)' }}>
+                    <div style={{ color: 'var(--ink-tertiary)' }}>Server Uptime</div>
+                    <div className="mono" style={{ fontWeight: 700 }}>{overview.systemHealth.uptimeSeconds}s ({overview.systemHealth.nodeVersion})</div>
+                  </div>
+                  <div style={{ padding: '9px 11px', borderRadius: 10, background: 'var(--bg-subtle)' }}>
+                    <div style={{ color: 'var(--ink-tertiary)' }}>Datastore Footprint</div>
+                    <div className="mono" style={{ fontWeight: 700 }}>{(overview.systemHealth.datastoreBytes / 1024).toFixed(1)} KB</div>
+                  </div>
+                  <div style={{ padding: '9px 11px', borderRadius: 10, background: 'var(--bg-subtle)' }}>
+                    <div style={{ color: 'var(--ink-tertiary)' }}>AI Content Engine</div>
+                    <div style={{ fontWeight: 600 }}>{overview.systemHealth.aiEngineMode}</div>
+                  </div>
+                  <div style={{ padding: '9px 11px', borderRadius: 10, background: 'var(--bg-subtle)' }}>
+                    <div style={{ color: 'var(--ink-tertiary)' }}>WhatsApp Mode</div>
+                    <div style={{ fontWeight: 600 }}>{overview.systemHealth.whatsappMode}</div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {Object.entries(overview.systemHealth.collections).map(([col, cnt]) => (
+                    <span key={col} className="badge badge-neutral mono">
+                      {col}: {cnt}
+                    </span>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Admin Security & Activity Audit Log */}
+            <section className="surface surface-pad" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="surface-header" style={{ marginBottom: 0 }}>
+                <div>
+                  <h2 className="section-heading">Admin Activity &amp; Audit Log</h2>
+                  <p className="section-meta">Every CMS edit, AI publish, trader verification, refund, and export is logged</p>
+                </div>
+                <span className="badge badge-neutral mono">{(overview.adminAuditLog || []).length} events</span>
+              </div>
+              <div id="admin-audit-log-list" style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 340, overflowY: 'auto' }}>
+                {(overview.adminAuditLog || []).map((entry) => (
+                  <div
+                    key={entry.id}
+                    style={{
+                      padding: '9px 11px',
+                      borderRadius: 10,
+                      border: '1px solid var(--border-hairline)',
+                      background: 'var(--bg-subtle)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span className="badge badge-brand mono" style={{ fontSize: '0.7rem' }}>{entry.action}</span>
+                      <span className="mono" style={{ fontSize: '0.7rem', color: 'var(--ink-tertiary)' }}>
+                        {new Date(entry.createdAt).toLocaleString('en-GB')}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--ink-primary)', marginTop: 4 }}>{entry.summary}</div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--ink-tertiary)', marginTop: 2 }}>Actor: {entry.actor}</div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
         </div>
       )}
     </>

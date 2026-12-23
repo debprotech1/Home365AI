@@ -203,6 +203,165 @@ export function createDefaultGovtBenefits() {
       claimStatus: 'eligible',
       updatedAt: '2026-12-21',
     },
+    {
+      id: 'ben-uc-jobloss',
+      slug: 'universal-credit-job-loss-out-of-work-support',
+      title: 'Universal Credit (Job Loss, Rent & Family Support)',
+      department: 'Department for Work & Pensions (DWP)',
+      category: 'Job Loss & Not Working',
+      audience: 'job_loss',
+      estimatedYearlyValue: 9600,
+      incomeCapNote: 'Apply on Day 1 of job loss — household savings must be under £16,000',
+      eligibilitySummary:
+        'Main UK income-replacement benefit when unemployed, made redundant, or on reduced hours. Covers monthly Standard Allowance plus Housing Element (rent), Child Element, and up to 85% of childcare costs when returning to work.',
+      howToClaim:
+        'Apply online at GOV.UK Universal Credit immediately (do not wait for final payslip). Request a New Claim Advance if you need help during the 5-week assessment wait.',
+      officialUrl: 'https://www.gov.uk/universal-credit',
+      claimStatus: 'eligible',
+      updatedAt: '2026-12-22',
+    },
+    {
+      id: 'ben-jsa',
+      slug: 'new-style-jobseekers-allowance-jsa-not-means-tested',
+      title: 'New Style Jobseeker’s Allowance (JSA — Not Savings Tested)',
+      department: 'Department for Work & Pensions (DWP)',
+      category: 'Job Loss & Not Working',
+      audience: 'job_loss',
+      estimatedYearlyValue: 4786,
+      incomeCapNote: 'Up to £92.05/wk (25+) for 182 days — ignores partner’s income & household savings!',
+      eligibilitySummary:
+        'If you paid Class 1 National Insurance as an employee over the past 2–3 tax years, you can claim New Style JSA even if your partner works full-time or you have over £16,000 in savings. Also pays Class 1 NI credits toward your State Pension.',
+      howToClaim:
+        'Apply online via GOV.UK New Style JSA on Day 1 after employment ends and attend a Jobcentre Plus Claimant Commitment meeting.',
+      officialUrl: 'https://www.gov.uk/jobseekers-allowance',
+      claimStatus: 'eligible',
+      updatedAt: '2026-12-22',
+    },
+    {
+      id: 'ben-redundancy',
+      slug: 'uk-statutory-redundancy-pay-notice-and-insolvency-service',
+      title: 'Statutory Redundancy Pay, Notice Pay & Insolvency Claim',
+      department: 'GOV.UK / Insolvency Service',
+      category: 'Job Loss & Not Working',
+      audience: 'job_loss',
+      estimatedYearlyValue: 6471,
+      incomeCapNote: '2+ years continuous service — first £30,000 of redundancy pay is 100% TAX-FREE',
+      eligibilitySummary:
+        'Entitled to 0.5 week’s pay per year under age 22, 1 week’s pay per year aged 22–40, and 1.5 weeks’ pay per year aged 41+ (statutory weekly pay cap £719), plus statutory notice pay and unused accrued holiday pay.',
+      howToClaim:
+        'Verify your final settlement statement with ACAS. If your employer has gone bust/insolvent, claim directly from the GOV.UK Redundancy Payments Service.',
+      officialUrl: 'https://www.gov.uk/redundancy-your-rights',
+      claimStatus: 'eligible',
+      updatedAt: '2026-12-22',
+    },
+    {
+      id: 'ben-esa',
+      slug: 'new-style-esa-health-not-working-support',
+      title: 'New Style ESA (Not Working Due to Illness or Health)',
+      department: 'Department for Work & Pensions (DWP)',
+      category: 'Job Loss & Not Working',
+      audience: 'job_loss',
+      estimatedYearlyValue: 7308,
+      incomeCapNote: 'Up to £92.05–£140.55/wk — contribution-based (ignores partner income & savings)',
+      eligibilitySummary:
+        'If you cannot work due to a physical or mental health condition and your Statutory Sick Pay (SSP) has ended or you are not eligible for SSP, New Style ESA provides fortnightly income plus Class 1 NI credits.',
+      howToClaim:
+        'Get a Fit Note from your GP and apply online at GOV.UK New Style ESA (can be claimed alongside Universal Credit).',
+      officialUrl: 'https://www.gov.uk/employment-support-allowance',
+      claimStatus: 'eligible',
+      updatedAt: '2026-12-22',
+    },
+    {
+      id: 'ben-smi-breathing',
+      slug: 'mortgage-charter-smi-and-60-day-breathing-space',
+      title: 'Mortgage Charter, Support for Mortgage Interest & 60-Day Breathing Space',
+      department: 'HM Treasury / DWP / MoneyHelper',
+      category: 'Job Loss & Not Working',
+      audience: 'job_loss',
+      estimatedYearlyValue: 3600,
+      incomeCapNote: 'Immediate 6-month interest-only switch + 60-day statutory freeze on debt interest & fees',
+      eligibilitySummary:
+        'Homeowners who lose work can request a temporary 6-month switch to interest-only payments or term extension with no credit-score hit under the UK Mortgage Charter, plus DWP Support for Mortgage Interest (SMI) and the 60-day Breathing Space Debt Respite Scheme.',
+      howToClaim:
+        'Contact your mortgage lender’s Financial Support team immediately, or ask StepChange / Citizens Advice to activate 60-Day Breathing Space free.',
+      officialUrl: 'https://www.gov.uk/support-for-mortgage-interest',
+      claimStatus: 'eligible',
+      updatedAt: '2026-12-22',
+    },
+    {
+      id: 'ben-social-tariffs',
+      slug: 'uk-broadband-water-social-tariffs-and-free-nhs-prescriptions',
+      title: 'Social Tariffs (£12–£20 Broadband), Free NHS & Free School Meals',
+      department: 'Ofcom / NHS / Local Council',
+      category: 'Job Loss & Not Working',
+      audience: 'job_loss',
+      estimatedYearlyValue: 1480,
+      incomeCapNote: 'Available immediately once receiving Universal Credit or qualifying support',
+      eligibilitySummary:
+        'Slash household bills instantly with £12–£20/mo broadband social tariffs (BT Home Essentials, Sky Basics, Virgin Essential — zero exit fee to switch), capped water bills, free NHS prescriptions/dental/eye tests, and Free School Meals.',
+      howToClaim:
+        'Ask your broadband and water providers for their Social Tariff desk and apply for Free School Meals through your borough council portal.',
+      officialUrl: 'https://www.ofcom.org.uk/phones-and-broadband/saving-money/social-tariffs',
+      claimStatus: 'eligible',
+      updatedAt: '2026-12-22',
+    },
+    {
+      id: 'ben-skills-travel',
+      slug: 'free-uk-skills-bootcamps-jobcentre-travel-card-and-grants',
+      title: 'Free Skills Bootcamps, 50% Rail Discount & Flexible Support Fund',
+      department: 'Dept. for Education / Jobcentre Plus',
+      category: 'Job Loss & Not Working',
+      audience: 'job_loss',
+      estimatedYearlyValue: 2200,
+      incomeCapNote: '100% free 16-week career bootcamps + 50% off UK train tickets & interview grants',
+      eligibilitySummary:
+        'Adults aged 19+ in England can access free Skills Bootcamps (AI, software, green energy, electrical, project management) with a guaranteed job interview, plus a Jobcentre Plus Travel Discount Card (50% off rail) and non-repayable Flexible Support Fund grants for interview clothes, DBS checks, or upfront childcare.',
+      howToClaim:
+        'Browse free courses at GOV.UK National Careers Service and ask your Jobcentre Plus Work Coach for the Travel Card & Flexible Support Fund.',
+      officialUrl: 'https://www.gov.uk/guidance/find-a-skills-bootcamp',
+      claimStatus: 'eligible',
+      updatedAt: '2026-12-22',
+    },
+  ];
+}
+
+export function createDefaultJobLossChecklist() {
+  return [
+    {
+      id: 'jlc-1',
+      step: 'Day 1',
+      title: 'Check P45, final payslip, accrued holiday & Statutory Redundancy Pay',
+      detail: 'Confirm tax-free redundancy calculation (first £30,000 tax-free) and statutory notice pay with ACAS.',
+      completed: false,
+    },
+    {
+      id: 'jlc-2',
+      step: 'Day 1–3',
+      title: 'Apply for New Style JSA (ignores savings/partner pay) & check Universal Credit',
+      detail: 'Claim immediately so your assessment period starts right away and your National Insurance record stays protected.',
+      completed: false,
+    },
+    {
+      id: 'jlc-3',
+      step: 'Week 1',
+      title: 'Notify Council for Council Tax Reduction & switch to £12–£20 Broadband Social Tariff',
+      detail: 'Cuts immediate monthly bills by £150–£300/month while between roles.',
+      completed: false,
+    },
+    {
+      id: 'jlc-4',
+      step: 'Week 1–2',
+      title: 'Contact Mortgage Lender (Mortgage Charter) or Landlord & check 60-Day Breathing Space',
+      detail: 'Request a 6-month interest-only switch or payment plan early to protect your credit file.',
+      completed: false,
+    },
+    {
+      id: 'jlc-5',
+      step: 'Week 2–4',
+      title: 'Claim Free Skills Bootcamp, 50% Jobcentre Rail Card & Flexible Support Fund',
+      detail: 'Get free upskilling with guaranteed employer interviews plus upfront help for travel & childcare.',
+      completed: false,
+    },
   ];
 }
 

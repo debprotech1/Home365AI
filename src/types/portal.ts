@@ -25,6 +25,7 @@ export interface AuthUser {
   whatsappNumber: string;
   membershipTier: 'free' | 'plus' | 'family_pro';
   billingCycle: 'monthly' | 'annual';
+  suspended?: boolean;
   createdAt: string;
 }
 
@@ -541,7 +542,7 @@ export interface GovtBenefit {
   title: string;
   department: string;
   category: string;
-  audience: 'all' | 'homeowner' | 'tenant' | 'family';
+  audience: 'all' | 'homeowner' | 'tenant' | 'family' | 'job_loss';
   estimatedYearlyValue: number;
   incomeCapNote: string;
   eligibilitySummary: string;
@@ -549,6 +550,22 @@ export interface GovtBenefit {
   officialUrl: string;
   claimStatus: 'eligible' | 'claimed' | 'not_applicable';
   updatedAt: string;
+}
+
+export interface JobLossChecklistItem {
+  id: string;
+  step: string;
+  title: string;
+  detail: string;
+  completed: boolean;
+}
+
+export interface AdminAuditEntry {
+  id: string;
+  actor: string;
+  action: string;
+  summary: string;
+  createdAt: string;
 }
 
 export interface LatestUpdate {
@@ -585,6 +602,7 @@ export interface PortalData {
   geoAreas?: GeoArea[];
   emergencyNumbers?: EmergencyNumber[];
   govtBenefits?: GovtBenefit[];
+  jobLossChecklist?: JobLossChecklistItem[];
   latestUpdates?: LatestUpdate[];
   consumerRights?: ConsumerRight[];
   payments: PaymentRecord[];

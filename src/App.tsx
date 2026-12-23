@@ -773,6 +773,7 @@ export default function App() {
                 <RightsBenefitsSection
                   profile={data.profile}
                   benefits={data.govtBenefits || []}
+                  jobLossChecklist={data.jobLossChecklist || []}
                   updates={data.latestUpdates || []}
                   rights={data.consumerRights || []}
                   initialSubTab={benefitsInitialSub}

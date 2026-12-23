@@ -35,6 +35,7 @@ import {
   createDefaultConsumerRights,
   createDefaultEmergencyNumbers,
   createDefaultGovtBenefits,
+  createDefaultJobLossChecklist,
   createDefaultLatestUpdates,
 } from './data/benefitsRightsSeed.js';
 
@@ -304,6 +305,30 @@ function hydrateAndMigrate(rawStore) {
   if (!Array.isArray(parsed.govtBenefits) || parsed.govtBenefits.length === 0) {
     parsed.govtBenefits = createDefaultGovtBenefits();
     dirty = true;
+  } else {
+    const defBenefits = createDefaultGovtBenefits();
+    for (const defBen of defBenefits) {
+      if (!parsed.govtBenefits.some((b) => b.id === defBen.id)) {
+        parsed.govtBenefits.push(defBen);
+        dirty = true;
+      }
+    }
+  }
+  if (!Array.isArray(parsed.jobLossChecklist) || parsed.jobLossChecklist.length === 0) {
+    parsed.jobLossChecklist = createDefaultJobLossChecklist();
+    dirty = true;
+  }
+  if (!Array.isArray(parsed.adminAuditLog)) {
+    parsed.adminAuditLog = [
+      {
+        id: 'aud-seed-1',
+        actor: 'admin@home365.uk',
+        action: 'SYSTEM_INIT',
+        summary: 'Home365AI Admin Studio & Platform Ops initialized with automatic SEO sitemap.',
+        createdAt: new Date().toISOString(),
+      },
+    ];
+    dirty = true;
   }
   if (!Array.isArray(parsed.latestUpdates) || parsed.latestUpdates.length === 0) {
     parsed.latestUpdates = createDefaultLatestUpdates();
@@ -516,15 +541,30 @@ function sanitizeUser(user) {
     name: user.name,
     email: user.email,
     householdName: user.householdName,
-    userType: user.userType || user.residencyType || 'homeowner',
+    userType: user.userType || user.residencyType || 'member',
     residencyType: user.residencyType || 'homeowner',
     postcode: user.postcode,
     town: user.town,
     whatsappNumber: user.whatsappNumber,
     membershipTier: user.membershipTier || 'free',
     billingCycle: user.billingCycle || 'monthly',
+    suspended: Boolean(user.suspended),
     createdAt: user.createdAt,
   };
+}
+
+function logAdminAction(req, action, summary) {
+  store.adminAuditLog = Array.isArray(store.adminAuditLog) ? store.adminAuditLog : [];
+  store.adminAuditLog.unshift({
+    id: makeId('aud'),
+    actor: req.adminUser?.email || 'admin@home365.uk',
+    action: cleanString(action, 40),
+    summary: cleanString(summary, 240),
+    createdAt: new Date().toISOString(),
+  });
+  if (store.adminAuditLog.length > 80) {
+    store.adminAuditLog.length = 80;
+  }
 }
 
 function getCurrentUser(req) {
@@ -1219,6 +1259,14 @@ app.post('/api/consumer-rights/draft-claim', (req, res) => {
   });
 });
 
+app.patch('/api/job-loss-checklist/:id', (req, res) => {
+  const item = (store.jobLossChecklist || []).find((i) => i.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Checklist step not found.' });
+  item.completed = req.body?.completed !== undefined ? Boolean(req.body.completed) : !item.completed;
+  persistStore();
+  res.json(item);
+});
+
 // Health check
 app.get('/api/health', (_req, res) => {
   res.json({
@@ -1262,6 +1310,7 @@ app.post('/api/auth/register', (req, res) => {
     whatsappNumber: cleanString(whatsappNumber || store.profile.whatsappNumber, 24),
     membershipTier: tier,
     billingCycle: 'monthly',
+    suspended: false,
     createdAt: new Date().toISOString(),
   };
   store.users.push(user);
@@ -1289,6 +1338,11 @@ app.post('/api/auth/login', (req, res) => {
   if (!user || !verifyPassword(password || '', user.passwordHash)) {
     return res.status(401).json({
       error: 'Invalid email or password. Try Home Member: priya@home365.uk / home365demo, Trader: callum@thamesideheating.uk / traderdemo, or Admin: admin@home365.uk / admin365demo',
+    });
+  }
+  if (user.suspended) {
+    return res.status(403).json({
+      error: 'This account is currently suspended by an administrator. Contact support@home365.uk for assistance.',
     });
   }
   const normalizedRole = normalizeUserType(user.userType, true);
@@ -2670,13 +2724,48 @@ app.get('/api/admin/overview', requireAdmin, (req, res) => {
   for (const p of succeeded) {
     revenueByType[p.paymentType] = Math.round(((revenueByType[p.paymentType] || 0) + Number(p.amount || 0)) * 100) / 100;
   }
+  const sitemapSummary = getSitemapSummary(baseUrl);
+  const stripeGateway = getStripeGatewayStatus(baseUrl);
+  let datastoreBytes = 0;
+  try {
+    if (fs.existsSync(DATA_FILE)) datastoreBytes = fs.statSync(DATA_FILE).size;
+  } catch {
+    datastoreBytes = 0;
+  }
   res.json({
     users: store.users.map(sanitizeUser),
     frontendConfig: store.frontendConfig,
     membershipPlans: store.membershipPlans,
     payments,
-    stripeGateway: getStripeGatewayStatus(baseUrl),
-    sitemapSummary: getSitemapSummary(baseUrl),
+    stripeGateway,
+    sitemapSummary,
+    adminAuditLog: (store.adminAuditLog || []).slice(0, 40),
+    systemHealth: {
+      uptimeSeconds: Math.round(process.uptime()),
+      nodeVersion: process.version,
+      datastoreBytes,
+      sitemapUrls: sitemapSummary.totalUrls,
+      stripeMode: stripeGateway.mode,
+      whatsappMode:
+        process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID
+          ? 'WhatsApp Cloud API'
+          : 'Click-to-Chat + Dispatch Log',
+      aiEngineMode: process.env.GEMINI_API_KEY
+        ? 'Gemini Live + UK Domain Engine'
+        : 'Built-In UK SEO/GEO Domain Engine',
+      collections: {
+        users: store.users.length,
+        listings: store.listings.length,
+        services: store.services.length,
+        deals: (store.deals || []).length,
+        guides: (store.contentGuides || []).length,
+        benefits: (store.govtBenefits || []).length,
+        updates: (store.latestUpdates || []).length,
+        events: (store.events || []).length,
+        discussions: (store.discussions || []).length,
+        payments: payments.length,
+      },
+    },
     metrics: {
       totalUsers: store.users.length,
       grossRevenue,
@@ -2914,6 +3003,7 @@ app.post('/api/admin/ai-content/publish', requireAdmin, (req, res) => {
     dedicatedPath = `/guides/${slug}`;
   }
 
+  logAdminAction(req, 'AI_PUBLISH', `Published AI ${contentType || 'guide'} at ${dedicatedPath}.`);
   persistStore();
   const sitemapSummary = getSitemapSummary(baseUrl);
   res.status(201).json({
@@ -2961,6 +3051,7 @@ app.patch('/api/admin/frontend', requireAdmin, (req, res) => {
     };
   }
   store.frontendConfig = cfg;
+  logAdminAction(req, 'CMS_PUBLISH', `Published frontend CMS update (theme=${cfg.themePreset}, siteName=${cfg.siteName}).`);
   persistStore();
   res.json(cfg);
 });
@@ -2977,6 +3068,7 @@ app.patch('/api/admin/plans/:id', requireAdmin, (req, res) => {
   }
   if (badge !== undefined) plan.badge = cleanString(badge, 50);
   if (tagline !== undefined) plan.tagline = cleanString(tagline, 180);
+  logAdminAction(req, 'PLAN_UPDATE', `Updated ${plan.name} pricing (£${plan.monthlyPrice}/mo, £${plan.annualPrice}/yr).`);
   persistStore();
   res.json(plan);
 });
@@ -2984,7 +3076,7 @@ app.patch('/api/admin/plans/:id', requireAdmin, (req, res) => {
 app.patch('/api/admin/users/:id', requireAdmin, (req, res) => {
   const user = store.users.find((u) => u.id === req.params.id);
   if (!user) return res.status(404).json({ error: 'User not found' });
-  const { userType, residencyType, membershipTier } = req.body || {};
+  const { userType, residencyType, membershipTier, suspended } = req.body || {};
   if (userType) {
     user.userType = normalizeUserType(userType, true);
   }
@@ -2994,6 +3086,14 @@ app.patch('/api/admin/users/:id', requireAdmin, (req, res) => {
   if (['free', 'plus', 'family_pro'].includes(membershipTier)) {
     user.membershipTier = membershipTier;
   }
+  if (suspended !== undefined && user.id !== req.adminUser?.id) {
+    user.suspended = Boolean(suspended);
+  }
+  logAdminAction(
+    req,
+    'USER_UPDATE',
+    `Updated ${user.email}: role=${user.userType}, tier=${user.membershipTier}, status=${user.suspended ? 'suspended' : 'active'}.`
+  );
   persistStore();
   res.json(sanitizeUser(user));
 });
@@ -3012,15 +3112,185 @@ app.post('/api/admin/payments/:id/refund', requireAdmin, async (req, res) => {
   }
   payment.status = 'refunded';
   payment.refundedAt = new Date().toISOString();
+  logAdminAction(req, 'STRIPE_REFUND', `Refunded £${payment.amount} for ${payment.customerEmail} (${payment.itemTitle}).`);
   persistStore();
   res.json(payment);
+});
+
+app.patch('/api/admin/services/:id/verify', requireAdmin, (req, res) => {
+  const srv = store.services.find((s) => s.id === req.params.id);
+  if (!srv) return res.status(404).json({ error: 'Local trader service not found.' });
+  const { warrantyPartner, featured, acceptingJobs } = req.body || {};
+  if (warrantyPartner !== undefined) srv.warrantyPartner = Boolean(warrantyPartner);
+  if (featured !== undefined) srv.featured = Boolean(featured);
+  if (acceptingJobs !== undefined) srv.acceptingJobs = Boolean(acceptingJobs);
+  logAdminAction(
+    req,
+    'TRADER_VERIFY',
+    `Updated trader "${srv.businessName}": verified=${srv.warrantyPartner}, spotlight=${srv.featured}.`
+  );
+  persistStore();
+  res.json(srv);
+});
+
+app.patch('/api/admin/listings/:id/toggle', requireAdmin, (req, res) => {
+  const listing = store.listings.find((l) => l.id === req.params.id);
+  if (!listing) return res.status(404).json({ error: 'Listing not found.' });
+  const { verified, featured } = req.body || {};
+  if (verified !== undefined) listing.verified = Boolean(verified);
+  if (featured !== undefined) listing.featured = Boolean(featured);
+  logAdminAction(
+    req,
+    'LISTING_TOGGLE',
+    `Updated listing "${listing.title}": verified=${listing.verified}, featured=${listing.featured}.`
+  );
+  persistStore();
+  res.json(listing);
+});
+
+app.post('/api/admin/broadcast', requireAdmin, (req, res) => {
+  const { title, message, category, urgency, updateBanner, sendToUpdates, logWhatsapp } = req.body || {};
+  const cleanTitle = cleanString(title, 120);
+  const cleanMessage = cleanString(message, 420);
+  if (!cleanTitle || !cleanMessage) {
+    return res.status(400).json({ error: 'Broadcast headline and message are required.' });
+  }
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  let dedicatedPath = '';
+  let waLink = '';
+
+  if (sendToUpdates !== false) {
+    const slug = makeUniqueSlug(store.latestUpdates, cleanTitle, 'broadcast');
+    const item = {
+      id: makeId('upd'),
+      slug,
+      title: cleanTitle,
+      category: cleanString(category || 'Platform & UK Alert', 40),
+      urgency: ['action_needed', 'new_rule', 'money_saver'].includes(urgency) ? urgency : 'action_needed',
+      effectiveDate: new Date().toISOString().slice(0, 10),
+      source: 'Home365AI Admin Broadcast',
+      summary: cleanMessage,
+      whatToDo: 'Check your Home Hub and Govt. Benefits & Rights tab for full details.',
+      read: false,
+    };
+    store.latestUpdates.unshift(item);
+    dedicatedPath = `/updates/${slug}`;
+  }
+
+  if (updateBanner) {
+    store.frontendConfig.announcementEnabled = true;
+    store.frontendConfig.announcementText = `${cleanTitle}: ${cleanMessage}`.slice(0, 220);
+    store.frontendConfig.announcementCtaLabel = 'View Update';
+    store.frontendConfig.announcementCtaTab = 'benefits';
+  }
+
+  if (logWhatsapp) {
+    const waText = `[Home365AI Alert] ${cleanTitle}\n\n${cleanMessage}\n\nRead more: ${baseUrl}${dedicatedPath || '/'}`;
+    waLink = buildWaLink('', waText);
+    store.whatsappMessages.unshift({
+      id: makeId('wmsg'),
+      contactName: 'All Neighbourhood Broadcast',
+      phone: store.profile.whatsappNumber,
+      category: 'Admin Broadcast',
+      body: waText,
+      direction: 'outbound',
+      status: 'delivered',
+      channel: 'Admin Multi-Channel Broadcast',
+      sentAt: new Date().toISOString(),
+      waLink,
+    });
+  }
+
+  logAdminAction(
+    req,
+    'ADMIN_BROADCAST',
+    `Broadcast "${cleanTitle}" (updates=${sendToUpdates !== false}, banner=${Boolean(updateBanner)}, whatsapp=${Boolean(logWhatsapp)}).`
+  );
+  persistStore();
+  res.status(201).json({
+    ok: true,
+    dedicatedPath,
+    waLink,
+    sitemapSummary: getSitemapSummary(baseUrl),
+  });
+});
+
+function csvEscape(val) {
+  const s = String(val ?? '');
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+app.get('/api/admin/export/backup', requireAdmin, (req, res) => {
+  const { users, ...rest } = store;
+  const sanitizedBackup = {
+    exportedAt: new Date().toISOString(),
+    exportedBy: req.adminUser?.email,
+    users: users.map(sanitizeUser),
+    ...rest,
+  };
+  logAdminAction(req, 'EXPORT_BACKUP', 'Downloaded sanitized full platform JSON backup.');
+  persistStore();
+  const dateStr = new Date().toISOString().slice(0, 10);
+  res.setHeader('Content-Disposition', `attachment; filename="home365ai-backup-${dateStr}.json"`);
+  res.type('application/json').send(JSON.stringify(sanitizedBackup, null, 2));
+});
+
+app.get('/api/admin/export/users.csv', requireAdmin, (req, res) => {
+  const headers = ['id', 'name', 'email', 'role', 'residency', 'postcode', 'town', 'tier', 'status', 'created_at'];
+  const rows = store.users.map((u) =>
+    [
+      u.id,
+      u.name,
+      u.email,
+      u.userType,
+      u.residencyType,
+      u.postcode,
+      u.town,
+      u.membershipTier,
+      u.suspended ? 'suspended' : 'active',
+      u.createdAt,
+    ]
+      .map(csvEscape)
+      .join(',')
+  );
+  logAdminAction(req, 'EXPORT_USERS_CSV', `Exported ${store.users.length} registered accounts as CSV.`);
+  persistStore();
+  res.setHeader('Content-Disposition', `attachment; filename="home365ai-users-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.type('text/csv').send([headers.join(','), ...rows].join('\n'));
+});
+
+app.get('/api/admin/export/payments.csv', requireAdmin, (req, res) => {
+  const headers = ['id', 'date', 'customer', 'email', 'role', 'type', 'item', 'amount_gbp', 'status', 'gateway', 'session_id'];
+  const rows = (store.payments || []).map((p) =>
+    [
+      p.id,
+      p.createdAt,
+      p.customerName,
+      p.customerEmail,
+      p.userType,
+      p.paymentType,
+      p.itemTitle,
+      Number(p.amount || 0).toFixed(2),
+      p.status,
+      p.gatewayMode,
+      p.sessionId,
+    ]
+      .map(csvEscape)
+      .join(',')
+  );
+  logAdminAction(req, 'EXPORT_PAYMENTS_CSV', `Exported ${(store.payments || []).length} Stripe transactions as CSV.`);
+  persistStore();
+  res.setHeader('Content-Disposition', `attachment; filename="home365ai-payments-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.type('text/csv').send([headers.join(','), ...rows].join('\n'));
 });
 
 app.delete('/api/admin/content/:collection/:id', requireAdmin, (req, res) => {
   const allowed = {
     listings: 'listings',
+    services: 'services',
     deals: 'deals',
     contentGuides: 'contentGuides',
+    latestUpdates: 'latestUpdates',
     securityAlerts: 'securityAlerts',
     discussions: 'discussions',
     events: 'events',
@@ -3032,7 +3302,12 @@ app.delete('/api/admin/content/:collection/:id', requireAdmin, (req, res) => {
   }
   const idx = store[key].findIndex((item) => item.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: 'Item not found.' });
-  store[key].splice(idx, 1);
+  const [removed] = store[key].splice(idx, 1);
+  logAdminAction(
+    req,
+    'CONTENT_MODERATE',
+    `Removed "${removed?.title || removed?.businessName || req.params.id}" from ${key}.`
+  );
   persistStore();
   res.json({ ok: true });
 });
