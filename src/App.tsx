@@ -30,6 +30,8 @@ import {
 } from 'lucide-react';
 import { apiRequest } from './lib/api';
 import { OverviewSection } from './components/OverviewSection';
+import { PublicHomePage } from './components/PublicHomePage';
+import { LandingHeroBanner, type LandingHubKey } from './components/LandingHeroBanner';
 import { AgentStudioSection } from './components/AgentStudioSection';
 import { AgentDrawer } from './components/AgentDrawer';
 import { AdminStudioSection } from './components/AdminStudioSection';
@@ -428,7 +430,10 @@ export default function App() {
     },
   ];
 
-  const initials = data.profile.memberName
+  const isLoggedIn = Boolean(data.currentUser);
+  const displayMemberName = data.currentUser?.name || data.profile.memberName;
+
+  const initials = displayMemberName
     .split(' ')
     .map((p) => p[0])
     .join('')
@@ -443,268 +448,82 @@ export default function App() {
       : 'Free';
 
   const brandMonogram = (cfg?.siteName || 'Home365AI').slice(0, 1).toUpperCase();
+  const visiblePrimaryNav = primaryNav.filter((item) => item.visible);
 
-  return (
-    <div className="app-shell">
-      {sidebarOpen && <div className="sidebar-scrim" onClick={() => setSidebarOpen(false)} />}
-
-      {/* Mobile / Tablet Slide-Over Navigation Drawer */}
-      <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Mobile navigation">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-          <div className="brand-lockup">
-            <div className="brand-crest">{brandMonogram}</div>
-            <div>
-              <div className="brand-name">{cfg?.siteName || 'Home365AI'}</div>
-              <div className="brand-tagline">{cfg?.tagline || 'Private Household Directory'}</div>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            aria-label="Close navigation menu"
-            onClick={() => setSidebarOpen(false)}
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <nav className="nav-list">
-          {primaryNav
-            .filter((item) => item.visible)
-            .map((item) => {
-              const Icon = item.icon;
-              const isActive = activeHub === item.id;
-              return (
-                <button
-                  key={item.id}
-                  id={`drawer-nav-${item.id}`}
-                  className={`nav-item ${isActive ? 'active' : ''}`}
-                  onClick={() => navigateTo(item.id)}
-                >
-                  <span className="nav-item-left" style={{ alignItems: 'flex-start' }}>
-                    <Icon size={17} style={{ marginTop: 2, flexShrink: 0 }} />
-                    <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
-                      <span>{item.label}</span>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 400, color: 'var(--ink-tertiary)', marginTop: 2 }}>
-                        {item.subtitle}
-                      </span>
-                    </span>
-                  </span>
-                  {item.badge !== undefined && <span className="nav-badge">{item.badge}</span>}
-                </button>
-              );
-            })}
-        </nav>
-
-        <div className="sidebar-footer" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <button
-            id="sidebar-invite-friends-btn"
-            className="btn btn-secondary btn-sm"
-            style={{ width: '100%' }}
-            onClick={() => {
-              setSidebarOpen(false);
-              setShowInviteModal(true);
-            }}
-          >
-            <Gift size={14} /> Invite Friends
-          </button>
-
-          <button
-            id="drawer-edit-household-btn"
-            className="household-card"
-            onClick={() => {
-              setSidebarOpen(false);
-              setShowProfileModal(true);
-            }}
-          >
-            <div className="avatar-circle">{initials}</div>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div className="household-title">{data.profile.memberName}</div>
-              <div className="household-meta">
-                {USER_TYPE_LABELS[activeRole]} · {tierLabel}
-              </div>
-            </div>
-            <Settings size={15} color="var(--ink-tertiary)" />
-          </button>
-        </div>
-      </aside>
-
-      {/* Desktop Obsidian Utility Strip */}
-      <div className="utility-bar">
-        <div className="utility-bar-inner">
-          <div className="utility-left">
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <MapPin size={12} />
-              <span>
-                {data.profile.householdName} · {data.profile.postcode}
-              </span>
-            </span>
-            <span className="utility-dot">|</span>
+  const mainInner = (
+    <>
+      {cfg?.announcementEnabled && cfg?.announcementText && (
+        <div id="portal-announcement-bar" className="announcement-bar">
+          <div className="announcement-bar-inner">
             <span>
-              {USER_TYPE_LABELS[activeRole]} · {tierLabel} Membership
+              <span className="announcement-kicker">Notice</span>
+              {cfg.announcementText}
             </span>
-          </div>
-          <div className="utility-right">
-            <button
-              id="topbar-emergency-btn"
-              type="button"
-              className="utility-link utility-emergency"
-              onClick={() => setShowEmergencyModal(true)}
-            >
-              <Phone size={12} /> 999 / UK Emergency Helplines
-            </button>
-            <button
-              id="topbar-invite-btn"
-              type="button"
-              className="utility-link"
-              onClick={() => setShowInviteModal(true)}
-            >
-              <UserPlus size={12} /> Invite Friends
-            </button>
-            <button
-              id="edit-household-btn"
-              type="button"
-              className="utility-link"
-              onClick={() => setShowProfileModal(true)}
-            >
-              <Settings size={12} /> {data.profile.memberName}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Sticky UK Emergency Numbers Top Strip (Mobile View) */}
-      <div id="mobile-emergency-bar" className="mobile-emergency-bar" role="region" aria-label="UK Emergency Numbers">
-        <div className="mobile-emergency-pills">
-          <a id="mob-emg-999" href="tel:999" className="emg-pill emg-critical">
-            <Phone size={12} /> 999 Emergency
-          </a>
-          <a id="mob-emg-111" href="tel:111" className="emg-pill">
-            <Phone size={12} /> 111 NHS
-          </a>
-          <a id="mob-emg-gas" href="tel:0800111999" className="emg-pill">
-            Gas 0800 111 999
-          </a>
-          <a id="mob-emg-105" href="tel:105" className="emg-pill">
-            105 Power
-          </a>
-          <button
-            id="mob-emg-all-btn"
-            type="button"
-            className="emg-pill emg-more"
-            onClick={() => setShowEmergencyModal(true)}
-          >
-            <AlertTriangle size={12} /> All UK
-          </button>
-        </div>
-      </div>
-
-      {/* Primary Editorial Sticky Masthead */}
-      <header className="topbar">
-        <div className="masthead-inner">
-          <div className="topbar-left">
-            <button
-              className="mobile-menu-btn"
-              aria-label="Toggle navigation menu"
-              onClick={() => setSidebarOpen((o) => !o)}
-            >
-              <Menu size={18} />
-            </button>
-            <button
-              type="button"
-              className="brand-lockup"
-              onClick={() => navigateTo('overview')}
-              aria-label="Return to Home Hub"
-            >
-              <div className="brand-crest">{brandMonogram}</div>
-              <div>
-                <div className="brand-name">{cfg?.siteName || 'Home365AI'}</div>
-                <div className="brand-tagline">{cfg?.tagline || 'Home, Traders & Neighbours'}</div>
-              </div>
-            </button>
-          </div>
-
-          <nav className="masthead-nav" aria-label="Primary navigation">
-            {primaryNav
-              .filter((item) => item.visible)
-              .map((item) => {
-                const isActive = activeHub === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    id={`nav-${item.id}`}
-                    type="button"
-                    className={`masthead-link ${isActive ? 'active' : ''}`}
-                    onClick={() => navigateTo(item.id)}
-                  >
-                    <span>{item.shortLabel}</span>
-                    {item.badge !== undefined && <span className="masthead-count">{item.badge}</span>}
-                  </button>
-                );
-              })}
-          </nav>
-
-          <div className="topbar-actions">
-            {enabledMods.aiAgent !== false && (
+            {cfg.announcementCtaLabel && (
               <button
-                id="topbar-agent-btn"
                 type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => setShowAgentDrawer(true)}
-                title="Open Home Concierge"
+                className="btn btn-ghost btn-sm"
+                style={{ color: 'var(--brand)', fontWeight: 600, padding: '4px 8px' }}
+                onClick={() => navigateTo((cfg.announcementCtaTab as PortalTab) || 'deals')}
               >
-                <Compass size={14} /> <span className="hide-xs">Concierge</span>
+                {cfg.announcementCtaLabel} →
               </button>
-            )}
-            {data.currentUser ? (
-              <button id="logout-btn" type="button" className="btn btn-primary btn-sm" onClick={handleLogout}>
-                <LogOut size={14} /> <span className="hide-xs">Sign Out</span>
-              </button>
-            ) : (
-              <>
-                <button id="open-login-btn" type="button" className="btn btn-primary btn-sm" onClick={() => setAuthModalMode('login')}>
-                  <LogIn size={14} /> Sign In
-                </button>
-                <button
-                  id="open-register-btn"
-                  type="button"
-                  className="btn btn-secondary btn-sm topbar-desktop-only"
-                  onClick={() => setAuthModalMode('register')}
-                >
-                  Register
-                </button>
-              </>
             )}
           </div>
         </div>
-      </header>
+      )}
 
-      <div className="main-area">
-        {cfg?.announcementEnabled && cfg?.announcementText && (
-          <div id="portal-announcement-bar" className="announcement-bar">
-            <div className="announcement-bar-inner">
-              <span>
-                <span className="announcement-kicker">Notice</span>
-                {cfg.announcementText}
-              </span>
-              {cfg.announcementCtaLabel && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  style={{ color: 'var(--brand)', fontWeight: 600, padding: '4px 8px' }}
-                  onClick={() => navigateTo((cfg.announcementCtaTab as PortalTab) || 'deals')}
-                >
-                  {cfg.announcementCtaLabel} →
-                </button>
-              )}
-            </div>
-          </div>
-        )}
+      <main className="page-content">
+        {/* Logged-out visitors see a dedicated Landing Page Hero on all non-Home routes */}
+        {!isLoggedIn &&
+          activeHub !== 'overview' &&
+          activeHub !== 'admin' && (
+            <LandingHeroBanner
+              hub={activeHub as LandingHubKey}
+              onBackHome={() => navigateTo('overview')}
+              onOpenLogin={() => setAuthModalMode('login')}
+              onOpenRegister={() => setAuthModalMode('register')}
+            />
+          )}
 
-        <main className="page-content">
-          {activeHub === 'overview' && (
+        {activeHub === 'overview' && (
+          !isLoggedIn ? (
             <>
-              <div className="segmented" role="tablist" aria-label="Home Hub views">
+              {activeAreaSlug && (data.geoAreas || []).find((a) => a.slug === activeAreaSlug) && (
+                <section
+                  className="scheme-callout"
+                  style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, color: 'var(--ink-primary)' }}>
+                      {(data.geoAreas || []).find((a) => a.slug === activeAreaSlug)?.headline}
+                    </div>
+                    <div style={{ fontSize: '0.84rem', marginTop: 2 }}>
+                      {(data.geoAreas || []).find((a) => a.slug === activeAreaSlug)?.summary}
+                    </div>
+                  </div>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      setActiveAreaSlug(null);
+                      window.history.replaceState(null, '', '/');
+                    }}
+                  >
+                    Back to All UK
+                  </button>
+                </section>
+              )}
+              <PublicHomePage
+                data={data}
+                onNavigate={navigateTo}
+                onOpenLogin={() => setAuthModalMode('login')}
+                onOpenRegister={() => setAuthModalMode('register')}
+                onOpenInviteFriends={() => setShowInviteModal(true)}
+              />
+            </>
+          ) : (
+            <>
+              <div className="segmented" role="tablist" aria-label="Home Hub views" style={{ width: '100%' }}>
                 <button
                   id="sub-home-overview"
                   role="tab"
@@ -772,17 +591,18 @@ export default function App() {
                 />
               )}
             </>
-          )}
+          )
+        )}
 
-          {activeHub === 'admin' && (
-            <AdminStudioSection
-              data={data}
-              stripeGateway={data.stripeGateway}
-              onRefresh={loadPortal}
-              onOpenAdminLogin={() => setAuthModalMode('login')}
-              onToast={(m) => showToast(m)}
-            />
-          )}
+        {activeHub === 'admin' && (
+          <AdminStudioSection
+            data={data}
+            stripeGateway={data.stripeGateway}
+            onRefresh={loadPortal}
+            onOpenAdminLogin={() => setAuthModalMode('login')}
+            onToast={(m) => showToast(m)}
+          />
+        )}
 
           {activeHub === 'money' && (
             <>
@@ -1102,7 +922,366 @@ export default function App() {
             </div>
           </div>
         </footer>
+    </>
+  );
+
+  const emergencyBarEl = (
+    <div id="mobile-emergency-bar" className="mobile-emergency-bar" role="region" aria-label="UK Emergency Numbers">
+      <div className="mobile-emergency-pills">
+        <a id="mob-emg-999" href="tel:999" className="emg-pill emg-critical">
+          <Phone size={12} /> 999 Emergency
+        </a>
+        <a id="mob-emg-111" href="tel:111" className="emg-pill">
+          <Phone size={12} /> 111 NHS
+        </a>
+        <a id="mob-emg-gas" href="tel:0800111999" className="emg-pill">
+          Gas 0800 111 999
+        </a>
+        <a id="mob-emg-105" href="tel:105" className="emg-pill">
+          105 Power
+        </a>
+        <button
+          id="mob-emg-all-btn"
+          type="button"
+          className="emg-pill emg-more"
+          onClick={() => setShowEmergencyModal(true)}
+        >
+          <AlertTriangle size={12} /> All UK
+        </button>
       </div>
+    </div>
+  );
+
+  return (
+    <div className={`app-shell ${isLoggedIn ? 'authenticated-shell' : 'public-shell'}`}>
+      {isLoggedIn ? (
+        <>
+          {sidebarOpen && <div className="sidebar-scrim" onClick={() => setSidebarOpen(false)} />}
+
+          {/* Left Workspace Menu — Visible ONLY After User Login */}
+          <aside
+            id="member-left-menu"
+            className={`member-left-menu ${sidebarOpen ? 'open' : ''}`}
+            aria-label="Member navigation"
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingBottom: 14, borderBottom: '1px solid var(--border-hairline)' }}>
+              <button
+                type="button"
+                className="brand-lockup"
+                onClick={() => navigateTo('overview')}
+                aria-label="Return to Home Hub"
+              >
+                <div className="brand-crest">{brandMonogram}</div>
+                <div>
+                  <div className="brand-name">{cfg?.siteName || 'Home365AI'}</div>
+                  <div className="brand-tagline">Member Workspace</div>
+                </div>
+              </button>
+              <button
+                type="button"
+                className="mobile-menu-btn"
+                style={{ width: 30, height: 30 }}
+                aria-label="Close left menu"
+                onClick={() => setSidebarOpen(false)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <nav style={{ display: 'flex', flexDirection: 'column', gap: 14 }} aria-label="Workspace navigation">
+              <div className="left-menu-section">
+                <div className="left-menu-label">Workspace</div>
+                <button
+                  id="nav-overview"
+                  type="button"
+                  className={`nav-item ${activeHub === 'overview' && homeSub === 'overview' ? 'active' : ''}`}
+                  onClick={() => navigateTo('overview')}
+                >
+                  <span className="nav-item-left">
+                    <LayoutGrid size={16} />
+                    <span>Home Hub &amp; Calendar</span>
+                  </span>
+                </button>
+                {enabledMods.aiAgent !== false && (
+                  <button
+                    id="nav-agent"
+                    type="button"
+                    className={`nav-item ${activeHub === 'overview' && homeSub === 'agent' ? 'active' : ''}`}
+                    onClick={() => navigateTo('agent')}
+                  >
+                    <span className="nav-item-left">
+                      <Compass size={16} />
+                      <span>Home Concierge</span>
+                    </span>
+                    <span className="nav-badge">{(data.agentRuns || []).length}</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="left-menu-section">
+                <div className="left-menu-label">Household &amp; Rights</div>
+                {visiblePrimaryNav
+                  .filter((item) => item.id === 'money' || item.id === 'home_ops')
+                  .map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.id}
+                        id={`nav-${item.id}`}
+                        type="button"
+                        className={`nav-item ${activeHub === item.id ? 'active' : ''}`}
+                        onClick={() => navigateTo(item.id)}
+                      >
+                        <span className="nav-item-left">
+                          <Icon size={16} />
+                          <span>{item.shortLabel}</span>
+                        </span>
+                        {item.badge !== undefined && <span className="nav-badge">{item.badge}</span>}
+                      </button>
+                    );
+                  })}
+              </div>
+
+              <div className="left-menu-section">
+                <div className="left-menu-label">Local Directory</div>
+                {visiblePrimaryNav
+                  .filter((item) => item.id === 'market' || item.id === 'family' || item.id === 'community')
+                  .map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.id}
+                        id={`nav-${item.id}`}
+                        type="button"
+                        className={`nav-item ${activeHub === item.id ? 'active' : ''}`}
+                        onClick={() => navigateTo(item.id)}
+                      >
+                        <span className="nav-item-left">
+                          <Icon size={16} />
+                          <span>{item.label}</span>
+                        </span>
+                        {item.badge !== undefined && <span className="nav-badge">{item.badge}</span>}
+                      </button>
+                    );
+                  })}
+              </div>
+
+              {isAdmin && (
+                <div className="left-menu-section">
+                  <div className="left-menu-label">Administration</div>
+                  <button
+                    id="nav-admin"
+                    type="button"
+                    className={`nav-item ${activeHub === 'admin' ? 'active' : ''}`}
+                    onClick={() => navigateTo('admin')}
+                  >
+                    <span className="nav-item-left">
+                      <ShieldCheck size={16} />
+                      <span>Admin Studio</span>
+                    </span>
+                    <span className="nav-badge">CMS</span>
+                  </button>
+                </div>
+              )}
+            </nav>
+
+            <div className="sidebar-footer" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <button
+                id="sidebar-invite-friends-btn"
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ width: '100%' }}
+                onClick={() => {
+                  setSidebarOpen(false);
+                  setShowInviteModal(true);
+                }}
+              >
+                <Gift size={14} /> Invite Friends
+              </button>
+
+              <button
+                id="edit-household-btn"
+                type="button"
+                className="household-card"
+                onClick={() => {
+                  setSidebarOpen(false);
+                  setShowProfileModal(true);
+                }}
+              >
+                <div className="avatar-circle">{initials}</div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="household-title">{displayMemberName}</div>
+                  <div className="household-meta">
+                    {USER_TYPE_LABELS[activeRole]} · {tierLabel}
+                  </div>
+                </div>
+                <Settings size={15} color="var(--ink-tertiary)" />
+              </button>
+            </div>
+          </aside>
+
+          {/* Authenticated Right Workspace Column */}
+          <div className="member-workspace-col">
+            {emergencyBarEl}
+
+            <header className="member-workspace-bar">
+              <div className="topbar-left">
+                <button
+                  type="button"
+                  className="mobile-menu-btn"
+                  aria-label="Open member left menu"
+                  onClick={() => setSidebarOpen((o) => !o)}
+                >
+                  <Menu size={18} />
+                </button>
+                <span className="member-brand-mobile">{cfg?.siteName || 'Home365AI'}</span>
+                <div className="member-context-meta">
+                  <MapPin size={14} color="var(--brand)" />
+                  <strong style={{ color: 'var(--ink-primary)', fontWeight: 600 }}>
+                    {data.profile.householdName}
+                  </strong>
+                  <span>·</span>
+                  <span className="mono" style={{ fontSize: '0.78rem' }}>{data.profile.postcode}</span>
+                  <span className="badge badge-brand">{USER_TYPE_LABELS[activeRole]}</span>
+                </div>
+              </div>
+
+              <div className="topbar-actions">
+                <button
+                  id="topbar-emergency-btn"
+                  type="button"
+                  className="btn btn-sm topbar-desktop-only"
+                  style={{ background: 'var(--danger-soft)', color: 'var(--danger)', borderColor: 'rgba(159, 41, 41, 0.2)' }}
+                  onClick={() => setShowEmergencyModal(true)}
+                >
+                  <Phone size={13} /> 999 / Helplines
+                </button>
+                {enabledMods.aiAgent !== false && (
+                  <button
+                    id="topbar-agent-btn"
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setShowAgentDrawer(true)}
+                  >
+                    <Compass size={14} /> <span className="hide-xs">Concierge</span>
+                  </button>
+                )}
+                <button id="logout-btn" type="button" className="btn btn-primary btn-sm" onClick={handleLogout}>
+                  <LogOut size={14} /> <span className="hide-xs">Sign Out</span>
+                </button>
+              </div>
+            </header>
+
+            <div className="main-area">{mainInner}</div>
+          </div>
+        </>
+      ) : (
+        <>
+          {/* Public Website Mode (NO Left Menu before login) */}
+          <div className="utility-bar">
+            <div className="utility-bar-inner">
+              <div className="utility-left">
+                <span>UK Household, Benefits, Property &amp; Local Trader Directory</span>
+                <span className="utility-dot">|</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <MapPin size={11} /> {data.profile.town} · {data.profile.postcode}
+                </span>
+              </div>
+              <div className="utility-right">
+                <button
+                  id="topbar-emergency-btn"
+                  type="button"
+                  className="utility-link utility-emergency"
+                  onClick={() => setShowEmergencyModal(true)}
+                >
+                  <Phone size={12} /> 999 / UK Emergency Helplines
+                </button>
+                <button
+                  id="topbar-invite-btn"
+                  type="button"
+                  className="utility-link"
+                  onClick={() => setShowInviteModal(true)}
+                >
+                  <UserPlus size={12} /> Invite Friends
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {emergencyBarEl}
+
+          <header className="topbar">
+            <div className="masthead-inner">
+              <div className="topbar-left">
+                <button
+                  type="button"
+                  className="brand-lockup"
+                  onClick={() => navigateTo('overview')}
+                  aria-label="Return to Home Page"
+                >
+                  <div className="brand-crest">{brandMonogram}</div>
+                  <div>
+                    <div className="brand-name">{cfg?.siteName || 'Home365AI'}</div>
+                    <div className="brand-tagline">{cfg?.tagline || 'Home, Traders & Neighbours'}</div>
+                  </div>
+                </button>
+              </div>
+
+              <nav className="masthead-nav" aria-label="Public website navigation">
+                {visiblePrimaryNav.map((item) => {
+                  const isActive = activeHub === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      id={`nav-${item.id}`}
+                      type="button"
+                      className={`masthead-link ${isActive ? 'active' : ''}`}
+                      onClick={() => navigateTo(item.id)}
+                    >
+                      <span>{item.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+
+              <div className="topbar-actions">
+                <button
+                  id="open-login-btn"
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setAuthModalMode('login')}
+                >
+                  <LogIn size={14} /> Sign In
+                </button>
+                <button
+                  id="open-register-btn"
+                  type="button"
+                  className="btn btn-primary btn-sm topbar-desktop-only"
+                  onClick={() => setAuthModalMode('register')}
+                >
+                  Create Account
+                </button>
+              </div>
+            </div>
+
+            {/* Clean horizontal Landing Page links on mobile when logged out (no left menu) */}
+            <nav className="mobile-public-links" aria-label="Explore landing pages">
+              {visiblePrimaryNav.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`mobile-public-link ${activeHub === item.id ? 'active' : ''}`}
+                  onClick={() => navigateTo(item.id)}
+                >
+                  {item.shortLabel}
+                </button>
+              ))}
+            </nav>
+          </header>
+
+          <div className="main-area">{mainInner}</div>
+        </>
+      )}
 
       {authModalMode && (
         <AuthModal
@@ -1259,14 +1438,25 @@ export default function App() {
           <Store size={19} />
           <span>Market</span>
         </button>
-        <button
-          type="button"
-          className={`mob-nav-btn ${sidebarOpen ? 'active' : ''}`}
-          onClick={() => setSidebarOpen((o) => !o)}
-        >
-          <Menu size={19} />
-          <span>More</span>
-        </button>
+        {isLoggedIn ? (
+          <button
+            type="button"
+            className={`mob-nav-btn ${sidebarOpen ? 'active' : ''}`}
+            onClick={() => setSidebarOpen((o) => !o)}
+          >
+            <Menu size={19} />
+            <span>Menu</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="mob-nav-btn"
+            onClick={() => setAuthModalMode('login')}
+          >
+            <LogIn size={19} />
+            <span>Sign In</span>
+          </button>
+        )}
       </nav>
 
       {toast && (

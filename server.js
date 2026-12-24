@@ -1383,8 +1383,20 @@ app.get('/api/bootstrap', (req, res) => {
   const currentUser = sanitizeUser(getCurrentUser(req));
   const baseUrl = `${req.protocol}://${req.get('host')}`;
   const { users: _hiddenUsers, ...publicStore } = store;
+  const effectiveProfile = currentUser
+    ? {
+        ...publicStore.profile,
+        memberName: currentUser.name || publicStore.profile.memberName,
+        householdName: currentUser.householdName || publicStore.profile.householdName,
+        userType: currentUser.userType || publicStore.profile.userType,
+        residencyType: currentUser.residencyType || publicStore.profile.residencyType,
+        postcode: currentUser.postcode || publicStore.profile.postcode,
+        town: currentUser.town || publicStore.profile.town,
+      }
+    : publicStore.profile;
   res.json({
     ...publicStore,
+    profile: effectiveProfile,
     currentUser,
     seoSummary: getSitemapSummary(baseUrl),
     stripeGateway: getStripeGatewayStatus(baseUrl),
