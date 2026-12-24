@@ -2,23 +2,19 @@
   "name": "home365ai",
   "version": "1.0.0",
   "private": true,
-  "description": "Home365AI — All-in-one household bills & savings, cars & property marketplace, home services, WhatsApp hub, family & child management, events, and neighbourhood discussion portal.",
+  "description": "Home365AI — Production Laravel + Relational SQL + React 19 household bills & savings, UK benefits & consumer rights, cars & property gallery, local traders, WhatsApp hub, and neighbourhood portal.",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5173",
     "build": "tsc --noEmit && vite build",
-    "start": "node server.js",
-    "preview": "vite preview"
+    "serve": "php artisan serve --host=127.0.0.1 --port=8080"
   },
   "dependencies": {
-    "express": "^4.21.2",
     "lucide-react": "^0.469.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "stripe": "^23.4.0"
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "@types/express": "^5.0.0",
     "@types/node": "^22.10.2",
     "@types/react": "^19.0.6",
     "@types/react-dom": "^19.0.3",

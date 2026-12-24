@@ -1,14 +1,22 @@
 export async function apiRequest<T>(url: string, options?: RequestInit): Promise<T> {
+  const csrfToken =
+    typeof document !== 'undefined'
+      ? document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content
+      : undefined;
+
   const res = await fetch(url, {
+    credentials: 'same-origin',
     headers: {
+      Accept: 'application/json',
       'Content-Type': 'application/json',
+      ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
       ...(options?.headers || {}),
     },
     ...options,
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data?.error || `Request failed (${res.status})`);
+    throw new Error(data?.error || data?.message || `Request failed (${res.status})`);
   }
   return data as T;
 }
