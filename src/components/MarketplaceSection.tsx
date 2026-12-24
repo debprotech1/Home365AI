@@ -12,7 +12,7 @@ import {
   MessageCircle,
   Plus,
   Search,
-  Sparkles,
+  Award,
   X,
 } from 'lucide-react';
 import { apiRequest, formatGBP, formatShortDate } from '../lib/api';
@@ -217,7 +217,7 @@ export function MarketplaceSection({
                     </span>
                     {item.featured && (
                       <span className="badge badge-warm">
-                        <Sparkles size={12} /> Featured
+                        <Award size={12} /> Featured
                       </span>
                     )}
                     {item.verified && (

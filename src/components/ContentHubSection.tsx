@@ -6,7 +6,6 @@ import {
   Globe,
   Plus,
   Search,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { apiRequest, formatShortDate } from '../lib/api';
@@ -202,8 +201,8 @@ export function ContentHubSection({
                 padding: '16px 18px',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '0.82rem', color: 'var(--brand-ink)', marginBottom: 6 }}>
-                <Sparkles size={15} /> KEY TAKEAWAY / DIRECT ANSWER (GEO SUMMARY)
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '0.78rem', letterSpacing: '0.06em', color: 'var(--brand-ink)', marginBottom: 6 }}>
+                <BookOpen size={14} /> KEY TAKEAWAY · DIRECT SUMMARY
               </div>
               <p style={{ fontSize: '0.92rem', color: 'var(--ink-primary)' }}>{activeGuide.quickAnswer}</p>
             </div>

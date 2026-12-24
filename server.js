@@ -3314,6 +3314,7 @@ app.delete('/api/admin/content/:collection/:id', requireAdmin, (req, res) => {
 
 // Serve built frontend static assets
 if (fs.existsSync(DIST_DIR)) {
+  app.use('/images', express.static(path.join(DIST_DIR, 'images'), { maxAge: '1d' }));
   app.use(express.static(DIST_DIR));
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/')) return next();

@@ -9,7 +9,6 @@ import {
   MessageCircle,
   Plus,
   ShieldCheck,
-  Sparkles,
   Star,
   Wrench,
   X,
@@ -251,7 +250,7 @@ export function ServicesSection({
                           <span className="badge badge-brand">{srv.category}</span>
                           {srv.featured && (
                             <span className="badge badge-warm">
-                              <Sparkles size={12} /> Spotlight Pro
+                              <Star size={11} /> Spotlight Pro
                             </span>
                           )}
                           <span className={`badge ${accepting ? 'badge-whatsapp' : 'badge-neutral'}`}>

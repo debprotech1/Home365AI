@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, CreditCard, Crown, Receipt, ShieldCheck, Sparkles } from 'lucide-react';
+import { Award, Check, CreditCard, Crown, Receipt, ShieldCheck } from 'lucide-react';
 import { apiRequest, formatGBP } from '../lib/api';
 import type { HouseholdProfile, MembershipPlan, PaymentRecord, StripeGatewayInfo } from '../types/portal';
 import type { StripeCheckoutIntent } from './StripeCheckoutModal';
@@ -102,7 +102,7 @@ export function MembershipSection({
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <span className={`badge ${isPopular ? 'badge-warm' : plan.id === 'family_pro' ? 'badge-brand' : 'badge-neutral'}`}>
-                  {plan.id === 'plus' ? <Sparkles size={13} /> : plan.id === 'family_pro' ? <Crown size={13} /> : <ShieldCheck size={13} />}
+                  {plan.id === 'plus' ? <Award size={13} /> : plan.id === 'family_pro' ? <Crown size={13} /> : <ShieldCheck size={13} />}
                   {plan.badge}
                 </span>
                 {isCurrent && <span className="badge badge-brand">Active Plan</span>}

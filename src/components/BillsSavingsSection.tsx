@@ -11,7 +11,6 @@ import {
   MessageCircle,
   PiggyBank,
   Plus,
-  Sparkles,
   Trash2,
   Users,
   X,
@@ -272,7 +271,7 @@ export function BillsSavingsSection({
         </div>
         <div className="header-actions">
           <button id="add-area-btn" className="btn btn-secondary" onClick={() => setShowAreaModal(true)}>
-            <Sparkles size={16} /> Add Saving Area
+            <Plus size={16} /> Add Saving Area
           </button>
           <button id="add-goal-btn" className="btn btn-secondary" onClick={() => setShowGoalModal(true)}>
             <PiggyBank size={16} /> New Goal
@@ -591,7 +590,7 @@ export function BillsSavingsSection({
                 <h2 className="section-heading">Quick Tariff Switches</h2>
                 <p className="section-meta">Immediate contract renewals flagged on your active bills</p>
               </div>
-              <Sparkles size={18} color="var(--accent-warm)" />
+              <PiggyBank size={18} color="var(--accent-warm)" />
             </div>
 
             <div className="ledger-list">

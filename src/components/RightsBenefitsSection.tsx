@@ -14,7 +14,6 @@ import {
   Plus,
   Scale,
   Search,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { apiRequest, buildWhatsAppLink, formatGBP, formatShortDate } from '../lib/api';
@@ -372,7 +371,7 @@ export function RightsBenefitsSection({
         <div className="kpi-card">
           <div className="kpi-label">
             <span>Citizens Advice Line</span>
-            <Sparkles size={16} color="var(--brand)" />
+            <Scale size={14} />
           </div>
           <div className="kpi-value mono" style={{ fontSize: '1.25rem' }}>
             <a href="tel:08082231133" style={{ color: 'var(--brand)' }}>0808 223 1133</a>

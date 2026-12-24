@@ -102,7 +102,7 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
           </button>
         </div>
 
-        <div className="segmented" style={{ width: 'fit-content' }}>
+        <div className="segmented" style={{ width: '100%' }}>
           <button
             id="auth-tab-login"
             type="button"

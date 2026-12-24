@@ -14,7 +14,6 @@ import {
   MapPin,
   MessageCircle,
   Plus,
-  Sparkles,
   Trash2,
   Trophy,
   Users,
@@ -558,7 +557,7 @@ export function FamilyEventsSection({
                     ))}
                   </div>
                   <div className="scheme-callout">
-                    <Sparkles size={14} color="var(--accent-warm)" style={{ flexShrink: 0, marginTop: 2 }} />
+                    <Trophy size={14} color="var(--accent-warm)" style={{ flexShrink: 0, marginTop: 2 }} />
                     <span><strong>Money-Saving Tip:</strong> {idea.moneySavingTip}</span>
                   </div>
                   <div className="card-footer-actions">

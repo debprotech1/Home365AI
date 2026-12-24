@@ -8,7 +8,6 @@ import {
   Circle,
   Lock,
   Plus,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { apiRequest, formatGBP } from '../lib/api';
@@ -336,30 +335,25 @@ export function HomeHubCalendar({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 18,
+          gap: 20,
           flexWrap: 'wrap',
-          background: 'linear-gradient(135deg, var(--bg-surface) 0%, var(--brand-soft) 100%)',
+          borderLeft: '3px solid var(--brand)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, maxWidth: 680 }}>
-          <div className="brand-mark" style={{ flexShrink: 0 }}>
-            <CalendarIcon size={20} />
+        <div style={{ maxWidth: 680 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
+            <span style={{ fontSize: '0.7rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--accent-warm)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Lock size={11} /> Members Only
+            </span>
           </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
-              <h2 className="section-heading">Personal Digital Home Calendar</h2>
-              <span className="badge badge-brand">
-                <Lock size={11} /> Unlocks After Sign In
-              </span>
-            </div>
-            <p className="section-meta" style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
-              Sign in to view your live interactive monthly Digital Calendar combining all bills, home &amp; kids tasks, house works, vetted trader visits, warranty expiries, UK fine deadlines, and key family/local events in one grid.
-            </p>
-          </div>
+          <h2 className="section-heading">Personal Digital Home Calendar</h2>
+          <p className="section-meta" style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', marginTop: 6 }}>
+            Sign in to open your monthly household schedule combining bill due dates, home &amp; school tasks, house works, vetted trader visits, warranty expiries, UK fine deadlines, and family events.
+          </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button id="overview-calendar-login-btn" className="btn btn-primary" onClick={onOpenLogin}>
-            <Sparkles size={15} /> Sign In to Open Digital Calendar
+            <CalendarIcon size={15} /> Sign In to Open Calendar
           </button>
         </div>
       </section>

@@ -853,10 +853,10 @@ export function createDefaultFrontendConfig() {
     announcementText: 'Winter Energy & Boiler Check Season: Claim 20% off local Gas Safe servicing in Deals & Vouchers.',
     announcementCtaLabel: 'View Deals',
     announcementCtaTab: 'deals',
-    heroHeadline: 'Everything for home, family, and neighbourhood in one calm place.',
+    heroHeadline: 'Private stewardship for home, family, and neighbourhood.',
     heroSubtitle:
-      'Track monthly bills and tailored savings, list or hire vetted local traders, connect with people next door, scan warranties, avoid fines, and invite friends to your local hub.',
-    heroPrimaryCta: 'Launch AI Agent',
+      'Manage monthly bills and tailored UK savings, claim government benefits and consumer rights, commission vetted local tradespeople, and stay connected with neighbours in one considered directory.',
+    heroPrimaryCta: 'Explore Household Savings',
     enabledModules: {
       money: true,
       home_ops: true,

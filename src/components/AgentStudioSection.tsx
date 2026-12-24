@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import {
-  Bot,
+  ArrowRight,
   CheckCircle2,
+  Compass,
   ExternalLink,
   Play,
   Send,
-  Sparkles,
   Terminal,
   Zap,
 } from 'lucide-react';
@@ -226,7 +226,7 @@ export function AgentStudioSection({
       setPrompt('');
       await onRefresh();
       onToast(
-        `AI Agent completed ${res.run.steps.length} tool step(s).`,
+        `Home Concierge completed ${res.run.steps.length} step(s).`,
         res.run.waLink ? { label: 'Open in WhatsApp', href: res.run.waLink } : undefined
       );
     } finally {
@@ -256,7 +256,7 @@ export function AgentStudioSection({
         method: 'POST',
       });
       await onRefresh();
-      onToast(`Autopilot ran ${res.executedCount} active automation(s) for ${ROLE_LABELS[role]}!`);
+      onToast(`Concierge ran ${res.executedCount} active automation(s) for ${ROLE_LABELS[role]}.`);
     } finally {
       setAutopilotRunning(false);
     }
@@ -266,15 +266,12 @@ export function AgentStudioSection({
     <>
       <div className="page-header">
         <div>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-            <span className="badge badge-brand">
-              <Bot size={13} /> Role-Aware AI Agent ({ROLE_LABELS[role]})
-            </span>
-            <span className="badge badge-neutral">Real Multi-Tool Execution</span>
+          <div className="hero-kicker" style={{ marginBottom: 8 }}>
+            <Compass size={12} /> {ROLE_LABELS[role]} Concierge · Automated Portal Workflows
           </div>
-          <h1 className="page-title">Home365 AI Agent Command Centre</h1>
+          <h1 className="page-title">Home Concierge &amp; Automation</h1>
           <p className="page-subtitle">
-            Delegate real tasks to your AI Agent — it reads your live bills, warranties, fines, bookings, kids’ points, and People Next Door invites, executes actions directly in the portal, and logs every step.
+            Delegate routine household tasks directly — your concierge reviews live bills, warranties, UK fine deadlines, service bookings, family points, and neighbour invitations, executes updates in the portal, and logs every step.
           </p>
         </div>
         <div className="header-actions">
@@ -284,30 +281,30 @@ export function AgentStudioSection({
             disabled={autopilotRunning}
             onClick={runAutopilotNow}
           >
-            <Zap size={16} /> {autopilotRunning ? 'Running Autopilot...' : 'Run All Active Automations'}
+            <Zap size={15} /> {autopilotRunning ? 'Running Automations...' : 'Run Active Automations'}
           </button>
         </div>
       </div>
 
       {/* Natural Language Command Bar */}
-      <section className="surface surface-pad" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <section className="surface surface-pad" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <form onSubmit={handleFormSubmit} style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <input
             id="agent-command-input"
             className="input"
-            style={{ flex: 1, minWidth: 260, fontSize: '0.96rem', padding: '11px 14px' }}
-            placeholder='Tell the AI Agent what to do... e.g. "Award Maya 10 points for her 10/10 Maths test" or "Book an EV electrician"'
+            style={{ flex: 1, minWidth: 260, fontSize: '0.95rem', padding: '11px 14px' }}
+            placeholder='Instruct your concierge... e.g. "Award Maya 10 points for her 10/10 Maths test" or "Book an EV electrician"'
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
           />
           <button id="agent-run-btn" type="submit" className="btn btn-primary" disabled={running}>
-            <Send size={15} /> {running ? 'Executing Tools...' : 'Run AI Agent'}
+            <Send size={15} /> {running ? 'Processing...' : 'Run Request'}
           </button>
         </form>
 
         <div>
           <div className="field-label" style={{ marginBottom: 8 }}>
-            1-Click Missions Tailored for {ROLE_LABELS[role]}s
+            Curated Workflows for {ROLE_LABELS[role]}s
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {missions.map((m) => (
@@ -319,7 +316,7 @@ export function AgentStudioSection({
                 disabled={running}
                 onClick={() => executeMission(m.prompt, m.id)}
               >
-                <Sparkles size={13} color="var(--brand)" /> {m.label}
+                {m.label} <ArrowRight size={13} color="var(--ink-tertiary)" />
               </button>
             ))}
           </div>
@@ -327,12 +324,12 @@ export function AgentStudioSection({
       </section>
 
       <div className="two-col">
-        {/* Live Agent Execution Trace & History */}
+        {/* Live Execution Trace & History */}
         <section className="surface surface-pad">
           <div className="surface-header">
             <div>
-              <h2 className="section-heading">Agent Execution Trace &amp; Activity Log</h2>
-              <p className="section-meta">Every tool executed on your behalf with transparent outcomes</p>
+              <h2 className="section-heading">Concierge Activity Log</h2>
+              <p className="section-meta">Every action carried out on your behalf with transparent outcomes</p>
             </div>
             <span className="badge badge-neutral mono">{runs.length} runs</span>
           </div>

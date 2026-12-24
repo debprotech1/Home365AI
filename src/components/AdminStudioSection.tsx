@@ -20,7 +20,6 @@ import {
   Send,
   ShieldCheck,
   Sliders,
-  Sparkles,
   Star,
   Trash2,
   Users,
@@ -215,7 +214,7 @@ export function AdminStudioSection({
   if (!isAdmin) {
     return (
       <section className="surface surface-pad" style={{ maxWidth: 560, margin: '36px auto', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-        <div className="brand-mark" style={{ width: 48, height: 48 }}>
+        <div className="brand-crest" style={{ width: 48, height: 48 }}>
           <Lock size={22} />
         </div>
         <h1 className="page-title" style={{ fontSize: '1.65rem' }}>Admin Studio Access Required</h1>
@@ -552,7 +551,7 @@ export function AdminStudioSection({
         </section>
       )}
 
-      <div className="segmented" role="tablist" style={{ width: 'fit-content', flexWrap: 'wrap' }}>
+      <div className="segmented" role="tablist" style={{ width: '100%', flexWrap: 'wrap' }}>
         <button id="admin-tab-cms" role="tab" aria-selected={adminTab === 'cms'} className={`seg-btn ${adminTab === 'cms' ? 'active' : ''}`} onClick={() => setAdminTab('cms')}>
           <Palette size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
           Frontend CMS
@@ -712,7 +711,7 @@ export function AdminStudioSection({
                   Generate helpful UK guides, local deals, events, travel ideas, or neighbourhood Q&amp;As with dedicated URLs that auto-sync into <span className="mono">/sitemap.xml</span>
                 </p>
               </div>
-              <Sparkles size={18} color="var(--brand)" />
+              <Wand2 size={18} color="var(--brand)" />
             </div>
 
             {/* Quick Presets */}
@@ -793,7 +792,7 @@ export function AdminStudioSection({
               </div>
               <div className="form-field full">
                 <button id="admin-ai-generate-btn" type="submit" className="btn btn-primary" disabled={aiGenerating}>
-                  <Sparkles size={15} /> {aiGenerating ? 'Generating SEO/GEO Draft...' : 'Generate Useful Content with AI'}
+                  <Wand2 size={15} /> {aiGenerating ? 'Generating SEO/GEO Draft...' : 'Generate Useful Content with AI'}
                 </button>
               </div>
             </form>

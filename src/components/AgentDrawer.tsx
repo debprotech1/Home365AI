@@ -1,11 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import {
   ArrowRight,
-  Bot,
   CheckCircle2,
+  Compass,
   ExternalLink,
   Send,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
@@ -55,7 +54,7 @@ export function AgentDrawer({
       setPrompt('');
       await onRefresh();
       onToast(
-        `AI Agent executed ${res.run.steps.length} tool(s).`,
+        `Home Concierge completed ${res.run.steps.length} action(s).`,
         res.run.waLink ? { label: 'Open in WhatsApp', href: res.run.waLink } : undefined
       );
     } finally {
@@ -78,27 +77,27 @@ export function AgentDrawer({
           maxWidth: 440,
           height: '100vh',
           borderRadius: 0,
-          padding: '22px 22px 26px',
+          padding: '24px 24px 28px',
           display: 'flex',
           flexDirection: 'column',
-          gap: 16,
+          gap: 18,
           overflowY: 'auto',
           boxShadow: 'var(--shadow-lg)',
         }}
         onClick={(e) => e.stopPropagation()}
-        aria-label="Quick AI Agent Drawer"
+        aria-label="Home Concierge Drawer"
       >
-        <div className="modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="brand-mark" style={{ width: 34, height: 34 }}>
-              <Bot size={18} />
+        <div className="modal-header" style={{ paddingBottom: 14, borderBottom: '1px solid var(--border-hairline)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+            <div className="brand-crest" style={{ width: 34, height: 34 }}>
+              <Compass size={16} />
             </div>
             <div>
-              <h2 className="section-heading" style={{ fontSize: '1.08rem' }}>Home365 AI Agent</h2>
-              <p className="section-meta">Executes real tasks across your portal</p>
+              <h2 className="section-heading" style={{ fontSize: '1.14rem' }}>Home Concierge</h2>
+              <p className="section-meta">Direct household task automation &amp; WhatsApp dispatch</p>
             </div>
           </div>
-          <button className="btn btn-ghost" onClick={onClose} aria-label="Close AI Agent">
+          <button className="btn btn-ghost" onClick={onClose} aria-label="Close Home Concierge">
             <X size={18} />
           </button>
         </div>
@@ -108,28 +107,29 @@ export function AgentDrawer({
             id="drawer-agent-input"
             className="textarea"
             rows={3}
-            placeholder='Ask the agent to act... e.g. "Award Maya 10 points for spelling test" or "Add broadband bill £29/mo"'
+            placeholder='Instruct your concierge... e.g. "Award Maya 10 points for spelling test" or "Add broadband bill £29/mo"'
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
           />
           <button id="drawer-agent-submit" type="submit" className="btn btn-primary" disabled={running}>
-            <Send size={14} /> {running ? 'Running Tools...' : 'Execute Task with AI Agent'}
+            <Send size={14} /> {running ? 'Processing Request...' : 'Run Concierge Task'}
           </button>
         </form>
 
         <div>
-          <div className="field-label" style={{ marginBottom: 8 }}>Quick Actions for Your Role</div>
+          <div className="field-label" style={{ marginBottom: 8 }}>Recommended Household Actions</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
             {quickPrompts.map((q) => (
               <button
                 key={q.missionId}
                 type="button"
                 className="btn btn-secondary btn-sm"
-                style={{ justifyContent: 'flex-start' }}
+                style={{ justifyContent: 'space-between' }}
                 disabled={running}
                 onClick={() => runTask(q.label, q.missionId)}
               >
-                <Sparkles size={13} color="var(--brand)" /> {q.label}
+                <span>{q.label}</span>
+                <ArrowRight size={13} color="var(--ink-tertiary)" />
               </button>
             ))}
           </div>
@@ -139,16 +139,16 @@ export function AgentDrawer({
           <div
             style={{
               border: '1px solid var(--border-hairline)',
-              borderRadius: 14,
-              padding: '14px 15px',
+              borderRadius: 8,
+              padding: '15px 16px',
               display: 'flex',
               flexDirection: 'column',
               gap: 10,
               background: 'var(--bg-subtle)',
             }}
           >
-            <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--brand-ink)', textTransform: 'uppercase' }}>
-              Latest Agent Action
+            <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--accent-warm)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+              Latest Concierge Activity
             </div>
             <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>“{latestRun.prompt}”</div>
             <p style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>{latestRun.summary}</p>
@@ -166,7 +166,7 @@ export function AgentDrawer({
           </div>
         )}
 
-        <div style={{ marginTop: 'auto', paddingTop: 10, borderTop: '1px solid var(--border-hairline)' }}>
+        <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid var(--border-hairline)' }}>
           <button
             id="drawer-open-studio-btn"
             className="btn btn-secondary"
@@ -176,7 +176,7 @@ export function AgentDrawer({
               onOpenFullStudio();
             }}
           >
-            Open Full AI Agent Command Centre <ArrowRight size={15} />
+            Open Concierge &amp; Automation Studio <ArrowRight size={15} />
           </button>
         </div>
       </aside>

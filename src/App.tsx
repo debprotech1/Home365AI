@@ -2,19 +2,17 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   BookOpen,
-  Bot,
   CalendarClock,
   CalendarHeart,
   Car,
+  Compass,
   Crown,
   Gift,
-  Home,
   Landmark,
   LayoutGrid,
   LogIn,
   LogOut,
   MapPin,
-  Megaphone,
   Menu,
   MessageCircle,
   MessagesSquare,
@@ -74,10 +72,10 @@ const THEME_PRESETS: Record<
   FrontendConfig['themePreset'],
   { brand: string; hover: string; soft: string; ink: string }
 > = {
-  forest: { brand: '#0e5a4c', hover: '#0a463b', soft: '#e7f3ef', ink: '#0a463b' },
-  navy: { brand: '#1d3b6b', hover: '#142a4d', soft: '#eaf0fa', ink: '#142a4d' },
-  terracotta: { brand: '#a64d27', hover: '#853b1b', soft: '#fbeee8', ink: '#7d3618' },
-  emerald: { brand: '#0b6b4f', hover: '#08523d', soft: '#e4f5ef', ink: '#08523d' },
+  forest: { brand: '#123c33', hover: '#0c2b24', soft: '#ecf3f0', ink: '#0f332b' },
+  navy: { brand: '#162640', hover: '#0f1b2e', soft: '#edf1f7', ink: '#122036' },
+  terracotta: { brand: '#7d3822', hover: '#612a18', soft: '#f8eee9', ink: '#692d1a' },
+  emerald: { brand: '#0e473a', hover: '#09342a', soft: '#eaf4f1', ink: '#0b3c31' },
 };
 
 function getInitialRoute(): {
@@ -363,6 +361,7 @@ export default function App() {
   const primaryNav: {
     id: HubId;
     label: string;
+    shortLabel: string;
     subtitle: string;
     icon: typeof LayoutGrid;
     badge?: string | number;
@@ -371,56 +370,60 @@ export default function App() {
     {
       id: 'overview',
       label: 'Home Hub',
-      subtitle: 'Overview, Calendar & AI',
+      shortLabel: 'Home',
+      subtitle: 'Overview, Calendar & Concierge',
       icon: LayoutGrid,
       visible: true,
     },
     {
       id: 'money',
       label: 'Bills, Benefits & Rights',
+      shortLabel: 'Bills & Benefits',
       subtitle: 'Savings, Govt. grants & law',
       icon: PiggyBank,
-      badge: unreadUpdates > 0 ? `${unreadUpdates} new` : (data.govtBenefits || []).length,
+      badge: unreadUpdates > 0 ? `${unreadUpdates} new` : undefined,
       visible: enabledMods.money !== false,
     },
     {
       id: 'home_ops',
       label: 'Calendar & Safety',
+      shortLabel: 'Calendar',
       subtitle: 'Warranties, fines & alerts',
       icon: CalendarClock,
-      badge: openFines,
+      badge: openFines > 0 ? openFines : undefined,
       visible: enabledMods.home_ops !== false,
     },
     {
       id: 'market',
       label: 'Marketplace & Traders',
+      shortLabel: 'Marketplace',
       subtitle: 'Cars, homes & local pros',
       icon: Store,
-      badge: data.listings.length + data.services.length,
       visible: enabledMods.market !== false,
     },
     {
       id: 'family',
       label: 'Family, Kids & Travel',
+      shortLabel: 'Family',
       subtitle: 'Points, trips & events',
       icon: CalendarHeart,
-      badge: data.children.length,
       visible: enabledMods.family !== false,
     },
     {
       id: 'community',
       label: 'Neighbours & Social',
+      shortLabel: 'Neighbours',
       subtitle: 'Next door, WhatsApp & guides',
       icon: Users,
-      badge: incomingNeighbours > 0 ? `${incomingNeighbours} new` : (data.neighbours || []).length,
+      badge: incomingNeighbours > 0 ? `${incomingNeighbours}` : undefined,
       visible: enabledMods.community !== false,
     },
     {
       id: 'admin',
       label: 'Admin Studio',
-      subtitle: 'Frontend CMS & Stripe ledger',
+      shortLabel: 'Admin',
+      subtitle: 'Platform CMS, ops & Stripe',
       icon: ShieldCheck,
-      badge: 'CMS',
       visible: isAdmin,
     },
   ];
@@ -439,22 +442,33 @@ export default function App() {
       ? 'Plus'
       : 'Free';
 
+  const brandMonogram = (cfg?.siteName || 'Home365AI').slice(0, 1).toUpperCase();
+
   return (
     <div className="app-shell">
       {sidebarOpen && <div className="sidebar-scrim" onClick={() => setSidebarOpen(false)} />}
 
-      <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Primary navigation">
-        <div className="brand-lockup">
-          <div className="brand-mark">
-            <Home size={20} />
+      {/* Mobile / Tablet Slide-Over Navigation Drawer */}
+      <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Mobile navigation">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <div className="brand-lockup">
+            <div className="brand-crest">{brandMonogram}</div>
+            <div>
+              <div className="brand-name">{cfg?.siteName || 'Home365AI'}</div>
+              <div className="brand-tagline">{cfg?.tagline || 'Private Household Directory'}</div>
+            </div>
           </div>
-          <div>
-            <div className="brand-name">{cfg?.siteName || 'Home365AI'}</div>
-            <div className="brand-tagline">{cfg?.tagline || 'Home, Traders & Neighbours'}</div>
-          </div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            aria-label="Close navigation menu"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <X size={18} />
+          </button>
         </div>
 
-        <nav className="nav-list" style={{ gap: 6 }}>
+        <nav className="nav-list">
           {primaryNav
             .filter((item) => item.visible)
             .map((item) => {
@@ -463,13 +477,12 @@ export default function App() {
               return (
                 <button
                   key={item.id}
-                  id={`nav-${item.id}`}
+                  id={`drawer-nav-${item.id}`}
                   className={`nav-item ${isActive ? 'active' : ''}`}
-                  style={{ padding: '11px 12px', alignItems: 'center' }}
                   onClick={() => navigateTo(item.id)}
                 >
                   <span className="nav-item-left" style={{ alignItems: 'flex-start' }}>
-                    <Icon size={18} style={{ marginTop: 2, flexShrink: 0 }} />
+                    <Icon size={17} style={{ marginTop: 2, flexShrink: 0 }} />
                     <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
                       <span>{item.label}</span>
                       <span style={{ fontSize: '0.72rem', fontWeight: 400, color: 'var(--ink-tertiary)', marginTop: 2 }}>
@@ -486,23 +499,29 @@ export default function App() {
         <div className="sidebar-footer" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <button
             id="sidebar-invite-friends-btn"
-            className="btn btn-whatsapp-soft btn-sm"
+            className="btn btn-secondary btn-sm"
             style={{ width: '100%' }}
-            onClick={() => setShowInviteModal(true)}
+            onClick={() => {
+              setSidebarOpen(false);
+              setShowInviteModal(true);
+            }}
           >
             <Gift size={14} /> Invite Friends
           </button>
 
           <button
-            id="edit-household-btn"
+            id="drawer-edit-household-btn"
             className="household-card"
-            onClick={() => setShowProfileModal(true)}
+            onClick={() => {
+              setSidebarOpen(false);
+              setShowProfileModal(true);
+            }}
           >
             <div className="avatar-circle">{initials}</div>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div className="household-title">{data.profile.memberName}</div>
               <div className="household-meta">
-                {USER_TYPE_LABELS[activeRole]} • {tierLabel}
+                {USER_TYPE_LABELS[activeRole]} · {tierLabel}
               </div>
             </div>
             <Settings size={15} color="var(--ink-tertiary)" />
@@ -510,128 +529,182 @@ export default function App() {
         </div>
       </aside>
 
-      <div className="main-area">
-        {/* Sticky UK Emergency Numbers Top Strip (Mobile View) */}
-        <div id="mobile-emergency-bar" className="mobile-emergency-bar" role="region" aria-label="UK Emergency Numbers">
-          <div className="mobile-emergency-pills">
-            <a id="mob-emg-999" href="tel:999" className="emg-pill emg-critical">
-              <Phone size={12} /> 999 Emergency
-            </a>
-            <a id="mob-emg-111" href="tel:111" className="emg-pill">
-              <Phone size={12} /> 111 NHS
-            </a>
-            <a id="mob-emg-gas" href="tel:0800111999" className="emg-pill">
-              Gas 0800 111 999
-            </a>
-            <a id="mob-emg-105" href="tel:105" className="emg-pill">
-              105 Power
-            </a>
+      {/* Desktop Obsidian Utility Strip */}
+      <div className="utility-bar">
+        <div className="utility-bar-inner">
+          <div className="utility-left">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <MapPin size={12} />
+              <span>
+                {data.profile.householdName} · {data.profile.postcode}
+              </span>
+            </span>
+            <span className="utility-dot">|</span>
+            <span>
+              {USER_TYPE_LABELS[activeRole]} · {tierLabel} Membership
+            </span>
+          </div>
+          <div className="utility-right">
             <button
-              id="mob-emg-all-btn"
+              id="topbar-emergency-btn"
               type="button"
-              className="emg-pill emg-more"
+              className="utility-link utility-emergency"
               onClick={() => setShowEmergencyModal(true)}
             >
-              <AlertTriangle size={12} /> All UK
+              <Phone size={12} /> 999 / UK Emergency Helplines
+            </button>
+            <button
+              id="topbar-invite-btn"
+              type="button"
+              className="utility-link"
+              onClick={() => setShowInviteModal(true)}
+            >
+              <UserPlus size={12} /> Invite Friends
+            </button>
+            <button
+              id="edit-household-btn"
+              type="button"
+              className="utility-link"
+              onClick={() => setShowProfileModal(true)}
+            >
+              <Settings size={12} /> {data.profile.memberName}
             </button>
           </div>
         </div>
+      </div>
 
-        <header className="topbar">
+      {/* Sticky UK Emergency Numbers Top Strip (Mobile View) */}
+      <div id="mobile-emergency-bar" className="mobile-emergency-bar" role="region" aria-label="UK Emergency Numbers">
+        <div className="mobile-emergency-pills">
+          <a id="mob-emg-999" href="tel:999" className="emg-pill emg-critical">
+            <Phone size={12} /> 999 Emergency
+          </a>
+          <a id="mob-emg-111" href="tel:111" className="emg-pill">
+            <Phone size={12} /> 111 NHS
+          </a>
+          <a id="mob-emg-gas" href="tel:0800111999" className="emg-pill">
+            Gas 0800 111 999
+          </a>
+          <a id="mob-emg-105" href="tel:105" className="emg-pill">
+            105 Power
+          </a>
+          <button
+            id="mob-emg-all-btn"
+            type="button"
+            className="emg-pill emg-more"
+            onClick={() => setShowEmergencyModal(true)}
+          >
+            <AlertTriangle size={12} /> All UK
+          </button>
+        </div>
+      </div>
+
+      {/* Primary Editorial Sticky Masthead */}
+      <header className="topbar">
+        <div className="masthead-inner">
           <div className="topbar-left">
             <button
               className="mobile-menu-btn"
               aria-label="Toggle navigation menu"
               onClick={() => setSidebarOpen((o) => !o)}
             >
-              <Menu size={19} />
+              <Menu size={18} />
             </button>
-            <div className="topbar-brand-mobile">{cfg?.siteName || 'Home365AI'}</div>
-            <div className="topbar-location">
-              <MapPin size={15} color="var(--brand)" />
-              <span>
-                {data.profile.householdName} • {data.profile.postcode}
-              </span>
-              <span className="badge badge-neutral">{USER_TYPE_LABELS[activeRole]}</span>
-            </div>
-          </div>
-          <div className="topbar-actions">
             <button
-              id="topbar-emergency-btn"
-              className="btn btn-sm topbar-desktop-only"
-              style={{ background: 'var(--danger-soft)', color: 'var(--danger)', borderColor: 'rgba(184, 59, 59, 0.25)' }}
-              onClick={() => setShowEmergencyModal(true)}
+              type="button"
+              className="brand-lockup"
+              onClick={() => navigateTo('overview')}
+              aria-label="Return to Home Hub"
             >
-              <Phone size={13} /> 999 / Emergency
+              <div className="brand-crest">{brandMonogram}</div>
+              <div>
+                <div className="brand-name">{cfg?.siteName || 'Home365AI'}</div>
+                <div className="brand-tagline">{cfg?.tagline || 'Home, Traders & Neighbours'}</div>
+              </div>
             </button>
+          </div>
+
+          <nav className="masthead-nav" aria-label="Primary navigation">
+            {primaryNav
+              .filter((item) => item.visible)
+              .map((item) => {
+                const isActive = activeHub === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    id={`nav-${item.id}`}
+                    type="button"
+                    className={`masthead-link ${isActive ? 'active' : ''}`}
+                    onClick={() => navigateTo(item.id)}
+                  >
+                    <span>{item.shortLabel}</span>
+                    {item.badge !== undefined && <span className="masthead-count">{item.badge}</span>}
+                  </button>
+                );
+              })}
+          </nav>
+
+          <div className="topbar-actions">
             {enabledMods.aiAgent !== false && (
-              <button id="topbar-agent-btn" className="btn btn-primary btn-sm" onClick={() => setShowAgentDrawer(true)}>
-                <Bot size={14} /> <span className="hide-xs">AI Agent</span>
-              </button>
-            )}
-            <button id="topbar-invite-btn" className="btn btn-whatsapp-soft btn-sm topbar-desktop-only" onClick={() => setShowInviteModal(true)}>
-              <UserPlus size={14} /> Invite Friends
-            </button>
-            {isAdmin && (
-              <button id="topbar-admin-btn" className="btn btn-secondary btn-sm" onClick={() => navigateTo('admin')}>
-                <ShieldCheck size={14} color="var(--brand)" /> <span className="hide-xs">Admin Studio</span>
+              <button
+                id="topbar-agent-btn"
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setShowAgentDrawer(true)}
+                title="Open Home Concierge"
+              >
+                <Compass size={14} /> <span className="hide-xs">Concierge</span>
               </button>
             )}
             {data.currentUser ? (
-              <>
-                <span className="badge badge-brand topbar-desktop-only">{data.currentUser.name}</span>
-                <button id="logout-btn" className="btn btn-secondary btn-sm" onClick={handleLogout}>
-                  <LogOut size={14} /> <span className="hide-xs">Sign Out</span>
-                </button>
-              </>
+              <button id="logout-btn" type="button" className="btn btn-primary btn-sm" onClick={handleLogout}>
+                <LogOut size={14} /> <span className="hide-xs">Sign Out</span>
+              </button>
             ) : (
               <>
-                <button id="open-login-btn" className="btn btn-secondary btn-sm" onClick={() => setAuthModalMode('login')}>
+                <button id="open-login-btn" type="button" className="btn btn-primary btn-sm" onClick={() => setAuthModalMode('login')}>
                   <LogIn size={14} /> Sign In
                 </button>
-                <button id="open-register-btn" className="btn btn-secondary btn-sm topbar-desktop-only" onClick={() => setAuthModalMode('register')}>
-                  <UserPlus size={14} /> Register
+                <button
+                  id="open-register-btn"
+                  type="button"
+                  className="btn btn-secondary btn-sm topbar-desktop-only"
+                  onClick={() => setAuthModalMode('register')}
+                >
+                  Register
                 </button>
               </>
             )}
           </div>
-        </header>
+        </div>
+      </header>
 
+      <div className="main-area">
         {cfg?.announcementEnabled && cfg?.announcementText && (
-          <div
-            id="portal-announcement-bar"
-            className="announcement-bar"
-            style={{
-              background: 'var(--brand-soft)',
-              borderBottom: '1px solid rgba(14, 90, 76, 0.18)',
-              padding: '9px 32px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-              flexWrap: 'wrap',
-              fontSize: '0.84rem',
-              color: 'var(--brand-ink)',
-            }}
-          >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 500 }}>
-              <Megaphone size={15} style={{ flexShrink: 0 }} /> {cfg.announcementText}
-            </span>
-            {cfg.announcementCtaLabel && (
-              <button
-                className="btn btn-primary btn-sm"
-                onClick={() => navigateTo((cfg.announcementCtaTab as PortalTab) || 'deals')}
-              >
-                {cfg.announcementCtaLabel}
-              </button>
-            )}
+          <div id="portal-announcement-bar" className="announcement-bar">
+            <div className="announcement-bar-inner">
+              <span>
+                <span className="announcement-kicker">Notice</span>
+                {cfg.announcementText}
+              </span>
+              {cfg.announcementCtaLabel && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ color: 'var(--brand)', fontWeight: 600, padding: '4px 8px' }}
+                  onClick={() => navigateTo((cfg.announcementCtaTab as PortalTab) || 'deals')}
+                >
+                  {cfg.announcementCtaLabel} →
+                </button>
+              )}
+            </div>
           </div>
         )}
 
         <main className="page-content">
           {activeHub === 'overview' && (
             <>
-              <div className="segmented" role="tablist" aria-label="Home Hub views" style={{ width: 'fit-content' }}>
+              <div className="segmented" role="tablist" aria-label="Home Hub views">
                 <button
                   id="sub-home-overview"
                   role="tab"
@@ -639,8 +712,7 @@ export default function App() {
                   className={`seg-btn ${homeSub === 'overview' ? 'active' : ''}`}
                   onClick={() => setHomeSub('overview')}
                 >
-                  <LayoutGrid size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-                  Overview
+                  Household Overview
                 </button>
                 {enabledMods.aiAgent !== false && (
                   <button
@@ -650,8 +722,7 @@ export default function App() {
                     className={`seg-btn ${homeSub === 'agent' ? 'active' : ''}`}
                     onClick={() => setHomeSub('agent')}
                   >
-                    <Bot size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-                    AI Agent Command Centre ({(data.agentRuns || []).length})
+                    Home Concierge ({(data.agentRuns || []).length})
                   </button>
                 )}
               </div>
@@ -715,7 +786,7 @@ export default function App() {
 
           {activeHub === 'money' && (
             <>
-              <div className="segmented" role="tablist" aria-label="Money, Benefits and Rights sections" style={{ width: 'fit-content' }}>
+              <div className="segmented" role="tablist" aria-label="Money, Benefits and Rights sections" style={{ width: '100%' }}>
                 <button
                   id="sub-money-bills"
                   role="tab"
@@ -806,7 +877,7 @@ export default function App() {
 
           {activeHub === 'home_ops' && (
             <>
-              <div className="segmented" role="tablist" aria-label="Calendar and Safety sections" style={{ width: 'fit-content' }}>
+              <div className="segmented" role="tablist" aria-label="Calendar and Safety sections" style={{ width: '100%' }}>
                 <button
                   id="sub-ops-calendar"
                   role="tab"
@@ -856,7 +927,7 @@ export default function App() {
 
           {activeHub === 'market' && (
             <>
-              <div className="segmented" role="tablist" aria-label="Marketplace and Traders sections" style={{ width: 'fit-content' }}>
+              <div className="segmented" role="tablist" aria-label="Marketplace and Traders sections" style={{ width: '100%' }}>
                 <button
                   id="sub-market-gallery"
                   role="tab"
@@ -918,7 +989,7 @@ export default function App() {
 
           {activeHub === 'community' && (
             <>
-              <div className="segmented" role="tablist" aria-label="Neighbours and Community sections" style={{ width: 'fit-content' }}>
+              <div className="segmented" role="tablist" aria-label="Neighbours and Community sections" style={{ width: '100%' }}>
                 <button
                   id="sub-comm-neighbours"
                   role="tab"
@@ -1003,6 +1074,34 @@ export default function App() {
             </>
           )}
         </main>
+
+        <footer className="portal-footer">
+          <div className="portal-footer-inner">
+            <div>
+              <div className="footer-brand">{cfg?.siteName || 'Home365AI'}</div>
+              <div style={{ fontSize: '0.78rem', marginTop: 4, opacity: 0.72 }}>
+                {data.profile.householdName} · {data.profile.postcode}, {data.profile.town} · Private Household &amp; Local Directory
+              </div>
+            </div>
+            <div className="footer-links">
+              <button type="button" className="footer-link-btn" onClick={() => navigateTo('benefits')}>
+                Govt. Benefits &amp; Rights
+              </button>
+              <button type="button" className="footer-link-btn" onClick={() => navigateTo('services')}>
+                Vetted Local Traders
+              </button>
+              <button type="button" className="footer-link-btn" onClick={() => navigateTo('content')}>
+                UK Guides
+              </button>
+              <a className="footer-link-btn" href="/sitemap.xml" target="_blank" rel="noopener noreferrer">
+                XML Sitemap ({data.seoSummary?.totalUrls || 0})
+              </a>
+              <button type="button" className="footer-link-btn" style={{ color: '#f3b3b3' }} onClick={() => setShowEmergencyModal(true)}>
+                UK Emergency Numbers
+              </button>
+            </div>
+          </div>
+        </footer>
       </div>
 
       {authModalMode && (
