@@ -340,7 +340,7 @@ export function AgentStudioSection({
                 key={run.id}
                 style={{
                   border: '1px solid var(--border-hairline)',
-                  borderRadius: 14,
+                  borderRadius: 3,
                   padding: '16px 18px',
                   display: 'flex',
                   flexDirection: 'column',
@@ -366,7 +366,7 @@ export function AgentStudioSection({
                       key={step.id}
                       style={{
                         background: 'var(--bg-subtle)',
-                        borderRadius: 10,
+                        borderRadius: 3,
                         padding: '9px 12px',
                         display: 'flex',
                         alignItems: 'flex-start',
@@ -420,9 +420,9 @@ export function AgentStudioSection({
               <div
                 key={rule.id}
                 style={{
-                  border: `1px solid ${rule.enabled ? 'rgba(14, 90, 76, 0.25)' : 'var(--border-hairline)'}`,
+                  border: `1px solid ${rule.enabled ? 'var(--border-strong)' : 'var(--border-hairline)'}`,
                   background: rule.enabled ? 'var(--brand-soft)' : 'var(--bg-surface)',
-                  borderRadius: 14,
+                  borderRadius: 3,
                   padding: '14px 16px',
                   display: 'flex',
                   flexDirection: 'column',

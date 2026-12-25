@@ -497,7 +497,7 @@ export function AdminStudioSection({
             <span className="badge badge-brand">
               <ShieldCheck size={13} /> Admin Authenticated ({data.currentUser?.email})
             </span>
-            <span className="badge" style={{ background: '#635bff', color: '#ffffff' }}>
+            <span className="badge" style={{ background: '#151817', color: '#ffffff' }}>
               <CreditCard size={12} /> {liveStripe.mode}
             </span>
             {sitemap && (
@@ -671,7 +671,7 @@ export function AdminStudioSection({
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   padding: '11px 13px',
-                  borderRadius: 11,
+                  borderRadius: 3,
                   border: '1px solid var(--border-hairline)',
                   background: cfg.enabledModules[key] ? 'var(--brand-soft)' : 'var(--bg-subtle)',
                   cursor: 'pointer',
@@ -814,7 +814,7 @@ export function AdminStudioSection({
                 id="admin-ai-draft-preview"
                 style={{
                   border: '1px solid var(--brand)',
-                  borderRadius: 14,
+                  borderRadius: 3,
                   padding: 16,
                   background: 'var(--bg-subtle)',
                   display: 'flex',
@@ -889,7 +889,7 @@ export function AdminStudioSection({
                       key={section}
                       style={{
                         padding: '9px 11px',
-                        borderRadius: 10,
+                        borderRadius: 3,
                         background: 'var(--bg-subtle)',
                         border: '1px solid var(--border-hairline)',
                         display: 'flex',
@@ -953,7 +953,7 @@ export function AdminStudioSection({
                     Add your Stripe Publishable Key, Secret Key, and Webhook Signing Secret to activate live Stripe Hosted Checkout &amp; real refunds immediately
                   </p>
                 </div>
-                <KeyRound size={18} color="#635bff" />
+                <KeyRound size={18} color="#151817" />
               </div>
 
               <div className="scheme-callout" style={{ flexDirection: 'column', gap: 6 }}>
@@ -1010,7 +1010,7 @@ export function AdminStudioSection({
                   />
                 </div>
 
-                <div className="form-field full" style={{ background: 'var(--bg-subtle)', padding: '10px 12px', borderRadius: 10 }}>
+                <div className="form-field full" style={{ background: 'var(--bg-subtle)', padding: '10px 12px', borderRadius: 3 }}>
                   <div style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--ink-secondary)', marginBottom: 4 }}>
                     Stripe Webhook Endpoint (listen for <span className="mono">checkout.session.completed</span>):
                   </div>
@@ -1033,7 +1033,7 @@ export function AdminStudioSection({
                     className="form-field full"
                     style={{
                       padding: '10px 12px',
-                      borderRadius: 10,
+                      borderRadius: 3,
                       fontSize: '0.84rem',
                       background: stripeTestResult.ok ? 'var(--brand-soft)' : 'var(--danger-soft)',
                       color: stripeTestResult.ok ? 'var(--brand-ink)' : 'var(--danger)',
@@ -1586,19 +1586,19 @@ export function AdminStudioSection({
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, fontSize: '0.8rem' }}>
-                  <div style={{ padding: '9px 11px', borderRadius: 10, background: 'var(--bg-subtle)' }}>
+                  <div style={{ padding: '9px 11px', borderRadius: 3, background: 'var(--bg-subtle)' }}>
                     <div style={{ color: 'var(--ink-tertiary)' }}>Server Uptime</div>
                     <div className="mono" style={{ fontWeight: 700 }}>{overview.systemHealth.uptimeSeconds}s ({overview.systemHealth.nodeVersion})</div>
                   </div>
-                  <div style={{ padding: '9px 11px', borderRadius: 10, background: 'var(--bg-subtle)' }}>
+                  <div style={{ padding: '9px 11px', borderRadius: 3, background: 'var(--bg-subtle)' }}>
                     <div style={{ color: 'var(--ink-tertiary)' }}>Datastore Footprint</div>
                     <div className="mono" style={{ fontWeight: 700 }}>{(overview.systemHealth.datastoreBytes / 1024).toFixed(1)} KB</div>
                   </div>
-                  <div style={{ padding: '9px 11px', borderRadius: 10, background: 'var(--bg-subtle)' }}>
+                  <div style={{ padding: '9px 11px', borderRadius: 3, background: 'var(--bg-subtle)' }}>
                     <div style={{ color: 'var(--ink-tertiary)' }}>AI Content Engine</div>
                     <div style={{ fontWeight: 600 }}>{overview.systemHealth.aiEngineMode}</div>
                   </div>
-                  <div style={{ padding: '9px 11px', borderRadius: 10, background: 'var(--bg-subtle)' }}>
+                  <div style={{ padding: '9px 11px', borderRadius: 3, background: 'var(--bg-subtle)' }}>
                     <div style={{ color: 'var(--ink-tertiary)' }}>WhatsApp Mode</div>
                     <div style={{ fontWeight: 600 }}>{overview.systemHealth.whatsappMode}</div>
                   </div>
@@ -1629,7 +1629,7 @@ export function AdminStudioSection({
                     key={entry.id}
                     style={{
                       padding: '9px 11px',
-                      borderRadius: 10,
+                      borderRadius: 3,
                       border: '1px solid var(--border-hairline)',
                       background: 'var(--bg-subtle)',
                     }}

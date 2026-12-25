@@ -58,7 +58,7 @@ export function MembershipSection({
       <div className="page-header">
         <div>
           <div style={{ display: 'flex', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-            <span className="badge" style={{ background: '#635bff', color: '#ffffff' }}>
+            <span className="badge" style={{ background: '#151817', color: '#ffffff' }}>
               <CreditCard size={12} /> Powered by Stripe ({stripeGateway.mode})
             </span>
           </div>
@@ -96,36 +96,39 @@ export function MembershipSection({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 16,
-                borderColor: isCurrent ? 'var(--brand)' : isPopular ? 'var(--accent-warm)' : undefined,
-                borderWidth: isCurrent || isPopular ? 2 : 1,
+                borderTop: isCurrent
+                  ? '2.5px solid var(--brand)'
+                  : isPopular
+                  ? '2.5px solid var(--accent-warm)'
+                  : '1px solid var(--border-hairline)',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <span className={`badge ${isPopular ? 'badge-warm' : plan.id === 'family_pro' ? 'badge-brand' : 'badge-neutral'}`}>
-                  {plan.id === 'plus' ? <Award size={13} /> : plan.id === 'family_pro' ? <Crown size={13} /> : <ShieldCheck size={13} />}
+                  {plan.id === 'plus' ? <Award size={12} /> : plan.id === 'family_pro' ? <Crown size={12} /> : <ShieldCheck size={12} />}
                   {plan.badge}
                 </span>
                 {isCurrent && <span className="badge badge-brand">Active Plan</span>}
               </div>
 
               <div>
-                <h2 className="section-heading" style={{ fontSize: '1.3rem' }}>{plan.name}</h2>
+                <h2 className="section-heading" style={{ fontSize: '1.38rem' }}>{plan.name}</h2>
                 <p style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)', marginTop: 4 }}>{plan.tagline}</p>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                <span className="kpi-value mono">
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, paddingBottom: 14, borderBottom: '1px solid var(--border-hairline)' }}>
+                <span className="kpi-value">
                   {displayPrice === 0 ? '£0' : formatGBP(displayPrice, billingCycle === 'monthly')}
                 </span>
-                <span style={{ fontSize: '0.84rem', color: 'var(--ink-tertiary)' }}>
+                <span style={{ fontSize: '0.82rem', color: 'var(--ink-tertiary)' }}>
                   {displayPrice === 0 ? 'forever' : billingCycle === 'annual' ? '/ year' : '/ month'}
                 </span>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 9, flex: 1 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
                 {plan.features.map((feat, idx) => (
                   <div key={`${plan.id}-f-${idx}`} style={{ display: 'flex', alignItems: 'flex-start', gap: 9, fontSize: '0.86rem' }}>
-                    <Check size={16} color="var(--brand)" style={{ flexShrink: 0, marginTop: 2 }} />
+                    <Check size={15} color="var(--brand)" style={{ flexShrink: 0, marginTop: 3 }} />
                     <span>{feat}</span>
                   </div>
                 ))}
@@ -134,11 +137,7 @@ export function MembershipSection({
               <button
                 id={`select-plan-${plan.id}`}
                 className={`btn ${isCurrent ? 'btn-secondary' : 'btn-primary'}`}
-                style={
-                  !isCurrent && plan.id !== 'free'
-                    ? { width: '100%', background: '#635bff', color: '#ffffff' }
-                    : { width: '100%' }
-                }
+                style={{ width: '100%' }}
                 disabled={updating === plan.id}
                 onClick={() => handlePlanAction(plan)}
               >

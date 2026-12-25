@@ -183,7 +183,7 @@ export function DiscussionSection({ discussions, onRefresh, onToast }: Discussio
                         style={{
                           background: 'var(--bg-subtle)',
                           padding: '12px 14px',
-                          borderRadius: 11,
+                          borderRadius: 3,
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: 4 }}>

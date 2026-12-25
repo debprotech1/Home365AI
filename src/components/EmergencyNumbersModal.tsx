@@ -44,7 +44,7 @@ export function EmergencyNumbersModal({ numbers, profile, onClose }: EmergencyNu
                 style={{
                   border: `1px solid ${isCritical ? 'rgba(184, 59, 59, 0.45)' : 'var(--border-hairline)'}`,
                   background: isCritical ? 'var(--danger-soft)' : isUrgent ? 'var(--warning-soft)' : 'var(--bg-subtle)',
-                  borderRadius: 12,
+                  borderRadius: 3,
                   padding: '12px 14px',
                   display: 'flex',
                   alignItems: 'center',

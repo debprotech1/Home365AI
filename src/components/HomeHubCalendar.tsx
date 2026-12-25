@@ -54,7 +54,7 @@ const MONTH_NAMES = [
 const CATEGORY_COLORS: Record<Exclude<CalendarCategory, 'all'>, { dot: string; bg: string; fg: string; label: string }> = {
   bill: { dot: '#c25e28', bg: '#fdf2ec', fg: '#9a4316', label: 'Bills' },
   task: { dot: '#0e5a4c', bg: '#e7f3ef', fg: '#0a463b', label: 'Tasks & Works' },
-  event: { dot: '#635bff', bg: '#efeeff', fg: '#4338ca', label: 'Key Events' },
+  event: { dot: '#151817', bg: '#eef1f5', fg: '#1e3554', label: 'Key Events' },
   service: { dot: '#1d4ed8', bg: '#eaf0fa', fg: '#1e40af', label: 'Service Visits' },
   safety: { dot: '#b91c1c', bg: '#fdecec', fg: '#991b1b', label: 'Warranties & Fines' },
 };
@@ -442,7 +442,7 @@ export function HomeHubCalendar({
           style={{
             background: 'var(--bg-subtle)',
             border: '1px solid var(--border-strong)',
-            borderRadius: 12,
+            borderRadius: 3,
             padding: 14,
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
@@ -573,7 +573,7 @@ export function HomeHubCalendar({
           </div>
 
           {selectedDayItems.length === 0 ? (
-            <div style={{ padding: '14px 12px', borderRadius: 10, background: 'var(--bg-surface)', border: '1px dashed var(--border-strong)', fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
+            <div style={{ padding: '14px 12px', borderRadius: 3, background: 'var(--bg-surface)', border: '1px dashed var(--border-strong)', fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
               No tasks or events on <span className="mono">{selectedDate}</span>. Click <strong>Add Here</strong> to schedule one, or pick a highlighted date.
             </div>
           ) : (

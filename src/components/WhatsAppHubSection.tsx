@@ -262,7 +262,7 @@ export function WhatsAppHubSection({
                     width: '100%',
                     textAlign: 'left',
                     padding: '13px 14px',
-                    borderRadius: 12,
+                    borderRadius: 3,
                     border: `1px solid ${active ? 'var(--whatsapp)' : 'var(--border-hairline)'}`,
                     background: active ? 'var(--whatsapp-soft)' : 'var(--bg-surface)',
                     display: 'flex',
@@ -274,7 +274,7 @@ export function WhatsAppHubSection({
                     style={{
                       width: 36,
                       height: 36,
-                      borderRadius: 10,
+                      borderRadius: 3,
                       background: active ? 'var(--whatsapp)' : 'var(--bg-subtle)',
                       color: active ? '#fff' : 'var(--ink-secondary)',
                       display: 'grid',

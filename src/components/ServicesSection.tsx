@@ -283,7 +283,7 @@ export function ServicesSection({
                         <button
                           id={`spotlight-trader-${srv.id}`}
                           className="btn btn-sm"
-                          style={{ background: '#635bff', color: '#ffffff' }}
+                          style={{ background: '#151817', color: '#ffffff' }}
                           onClick={() =>
                             onStartCheckout({
                               paymentType: 'trader_spotlight',
@@ -358,7 +358,7 @@ export function ServicesSection({
                       <img
                         src={srv.image}
                         alt={srv.businessName}
-                        style={{ width: 76, height: 76, borderRadius: 14, objectFit: 'cover', flexShrink: 0 }}
+                        style={{ width: 76, height: 76, borderRadius: 3, objectFit: 'cover', flexShrink: 0 }}
                       />
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -393,7 +393,7 @@ export function ServicesSection({
                   <p style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)' }}>{srv.summary}</p>
 
                   {srv.reviews.length > 0 && (
-                    <div style={{ background: 'var(--bg-subtle)', padding: '10px 14px', borderRadius: 10, fontSize: '0.84rem' }}>
+                    <div style={{ background: 'var(--bg-subtle)', padding: '10px 14px', borderRadius: 3, fontSize: '0.84rem' }}>
                       <span style={{ fontWeight: 600 }}>{srv.reviews[0].author}</span>{' '}
                       <span style={{ color: 'var(--ink-tertiary)' }}>({formatShortDate(srv.reviews[0].date)}):</span>{' '}
                       “{srv.reviews[0].comment}”
@@ -458,7 +458,7 @@ export function ServicesSection({
                           <button
                             id={`pay-deposit-${b.id}`}
                             className="btn btn-sm"
-                            style={{ background: '#635bff', color: '#ffffff' }}
+                            style={{ background: '#151817', color: '#ffffff' }}
                             onClick={() =>
                               onStartCheckout({
                                 paymentType: 'service_deposit',

@@ -196,8 +196,8 @@ export function ContentHubSection({
             <div
               style={{
                 background: 'var(--brand-soft)',
-                border: '1px solid rgba(14, 90, 76, 0.2)',
-                borderRadius: 14,
+                border: '1px solid var(--border-strong)',
+                borderRadius: 3,
                 padding: '16px 18px',
               }}
             >
@@ -235,7 +235,7 @@ export function ContentHubSection({
                 </h3>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {activeGuide.faqs.map((faq, idx) => (
-                    <div key={`${activeGuide.id}-faq-${idx}`} style={{ background: 'var(--bg-subtle)', padding: '12px 14px', borderRadius: 11 }}>
+                    <div key={`${activeGuide.id}-faq-${idx}`} style={{ background: 'var(--bg-subtle)', padding: '12px 14px', borderRadius: 3 }}>
                       <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{faq.question}</div>
                       <p style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)', marginTop: 4 }}>{faq.answer}</p>
                     </div>
@@ -274,7 +274,7 @@ export function ContentHubSection({
                     width: '100%',
                     textAlign: 'left',
                     padding: '13px 14px',
-                    borderRadius: 12,
+                    borderRadius: 3,
                     border: `1px solid ${isSelected ? 'var(--brand)' : 'var(--border-hairline)'}`,
                     background: isSelected ? 'var(--brand-soft)' : 'var(--bg-surface)',
                     display: 'flex',

@@ -89,7 +89,7 @@ export function StripeCheckoutModal({
         <div className="modal-header">
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-              <span className="badge" style={{ background: '#635bff', color: '#ffffff' }}>
+              <span className="badge" style={{ background: '#151817', color: '#ffffff' }}>
                 <CreditCard size={12} /> Stripe Checkout
               </span>
               <span className="badge badge-neutral">{gatewayMode}</span>
@@ -107,8 +107,8 @@ export function StripeCheckoutModal({
             <div
               style={{
                 background: 'var(--brand-soft)',
-                border: '1px solid rgba(14, 90, 76, 0.25)',
-                borderRadius: 14,
+                border: '1px solid var(--border-strong)',
+                borderRadius: 3,
                 padding: 18,
                 display: 'flex',
                 alignItems: 'flex-start',
@@ -140,7 +140,7 @@ export function StripeCheckoutModal({
               className="form-field full"
               style={{
                 background: 'var(--bg-subtle)',
-                borderRadius: 12,
+                borderRadius: 3,
                 padding: '13px 15px',
                 flexDirection: 'row',
                 justifyContent: 'space-between',
@@ -160,7 +160,7 @@ export function StripeCheckoutModal({
               <div
                 className="form-field full"
                 role="alert"
-                style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '10px 12px', borderRadius: 10, fontSize: '0.85rem' }}
+                style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '10px 12px', borderRadius: 3, fontSize: '0.85rem' }}
               >
                 {error}
               </div>
@@ -206,7 +206,7 @@ export function StripeCheckoutModal({
                 id="stripe-pay-submit-btn"
                 type="submit"
                 className="btn"
-                style={{ background: '#635bff', color: '#ffffff' }}
+                style={{ background: '#151817', color: '#ffffff' }}
                 disabled={processing}
               >
                 <ShieldCheck size={15} /> {processing ? 'Processing...' : `Pay ${formatGBP(intent.amount, true)} with Stripe`}

@@ -2,13 +2,11 @@ import {
   ArrowRight,
   ArrowUpRight,
   BadgeCheck,
-  BookOpen,
   Calendar,
   Landmark,
   MessageCircle,
   ShieldCheck,
   Star,
-  Wrench,
 } from 'lucide-react';
 import { formatGBP } from '../lib/api';
 import type { PortalData, PortalTab } from '../types/portal';
@@ -140,29 +138,25 @@ export function PublicHomePage({
           </div>
         </div>
 
-        <div className="hero-editorial-media">
-          <img
-            src="/images/hero-british-home.jpg"
-            alt="Sunlit Georgian London townhouse garden terrace in Richmond"
-          />
+        <div>
+          <div className="hero-editorial-media">
+            <img
+              src="/images/hero-british-home.jpg"
+              alt="Sunlit Georgian London townhouse garden terrace in Richmond"
+            />
+          </div>
           <div className="hero-photo-caption">
-            <div>
-              <div className="hero-caption-title">{data.frontendConfig?.siteName || 'Home365AI'}</div>
-              <div className="hero-caption-meta">Built for UK Homeowners, Tenants &amp; Local Traders</div>
-            </div>
-            <span className="mono" style={{ fontSize: '0.76rem', color: 'rgba(245, 242, 235, 0.9)' }}>
-              Free to join
-            </span>
+            <span>{data.frontendConfig?.siteName || 'Home365AI'} · Richmond &amp; Greater London Edition</span>
+            <span className="mono">UK Homeowners, Tenants &amp; Traders</span>
           </div>
         </div>
       </section>
 
-      {/* Platform Highlights — Unified Editorial Metric Strip */}
+      {/* Platform Highlights — Financial Times Architectural Metric Strip */}
       <section className="kpi-grid" aria-label="Platform highlights">
         <div className="kpi-card">
           <div className="kpi-label">
             <span>Identified UK Savings</span>
-            <ArrowUpRight size={14} />
           </div>
           <div className="kpi-value">{formatGBP(potentialSavings)}/yr</div>
           <div className="kpi-sub">Across homeowner, tenant, energy &amp; council tax checklists</div>
@@ -171,7 +165,6 @@ export function PublicHomePage({
         <div className="kpi-card">
           <div className="kpi-label">
             <span>Govt. &amp; Job-Loss Support</span>
-            <Landmark size={14} />
           </div>
           <div className="kpi-value">{(data.govtBenefits || []).length} Schemes</div>
           <div className="kpi-sub">Includes Redundancy Pay &amp; New Style JSA calculator</div>
@@ -180,7 +173,6 @@ export function PublicHomePage({
         <div className="kpi-card">
           <div className="kpi-label">
             <span>Vetted Local Directory</span>
-            <Wrench size={14} />
           </div>
           <div className="kpi-value">{data.services.length + data.listings.length} Live</div>
           <div className="kpi-sub">
@@ -191,14 +183,13 @@ export function PublicHomePage({
         <div className="kpi-card">
           <div className="kpi-label">
             <span>Indexed UK Guides &amp; Offers</span>
-            <BookOpen size={14} />
           </div>
           <div className="kpi-value">{data.seoSummary?.totalUrls || (data.contentGuides || []).length} Pages</div>
           <div className="kpi-sub">Auto-synced XML sitemap · {(data.deals || []).length} active local deals</div>
         </div>
       </section>
 
-      {/* 6 Dedicated Landing Page Pillars */}
+      {/* 6 Dedicated Landing Page Pillars — Couture Ruled Editorial Index */}
       <section aria-label="Explore platform services">
         <div className="public-section-head">
           <div>
@@ -221,24 +212,24 @@ export function PublicHomePage({
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
                 <span className="pillar-num">{p.num}</span>
-                <span style={{ fontSize: '0.71rem', color: 'var(--ink-tertiary)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                <span style={{ fontSize: '0.67rem', color: 'var(--ink-tertiary)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
                   {p.category}
                 </span>
               </div>
               <h3 className="pillar-title">{p.title}</h3>
               <p className="pillar-desc">{p.desc}</p>
               <span className="pillar-cta">
-                {p.cta} <ArrowRight size={13} />
+                {p.cta} <ArrowRight size={12} />
               </span>
             </button>
           ))}
         </div>
       </section>
 
-      {/* Curated Public Previews: Marketplace, Local Traders, Benefits & Updates */}
+      {/* Curated Public Previews: De-boxed Editorial Gallery + Hairline Ledgers */}
       <div className="two-col">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
-          <section className="surface surface-pad">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 36 }}>
+          <section>
             <div className="surface-header">
               <div>
                 <h2 className="section-heading">Featured Homes &amp; Vehicles</h2>
@@ -254,15 +245,15 @@ export function PublicHomePage({
                   <div className="media-frame">
                     <img src={item.image} alt={item.title} />
                     <div className="media-overlay-top">
-                      <span className="badge badge-brand">
+                      <span className="badge badge-brand" style={{ background: 'rgba(253,252,250,0.92)' }}>
                         {item.type === 'car' ? 'Vehicle' : 'Property'}
                       </span>
                     </div>
                   </div>
                   <div className="media-body">
                     <div className="price-tag">{formatGBP(item.price)}</div>
-                    <h3 style={{ fontSize: '0.96rem', fontWeight: 600, lineHeight: 1.35 }}>{item.title}</h3>
-                    <p style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>{item.location}</p>
+                    <h3 style={{ fontSize: '0.96rem', fontWeight: 500, lineHeight: 1.38 }}>{item.title}</h3>
+                    <p style={{ fontSize: '0.81rem', color: 'var(--ink-tertiary)' }}>{item.location}</p>
                   </div>
                 </article>
               ))}

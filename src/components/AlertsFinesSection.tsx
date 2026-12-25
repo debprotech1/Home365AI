@@ -186,7 +186,7 @@ export function AlertsFinesSection({
                   key={fine.id}
                   style={{
                     border: '1px solid var(--border-hairline)',
-                    borderRadius: 14,
+                    borderRadius: 3,
                     padding: '15px 17px',
                     display: 'flex',
                     flexDirection: 'column',
@@ -285,7 +285,7 @@ export function AlertsFinesSection({
                   key={alert.id}
                   style={{
                     border: '1px solid var(--border-hairline)',
-                    borderRadius: 14,
+                    borderRadius: 3,
                     padding: '15px 16px',
                     display: 'flex',
                     flexDirection: 'column',

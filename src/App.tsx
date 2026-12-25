@@ -473,7 +473,7 @@ export default function App() {
         </div>
       )}
 
-      <main className="page-content">
+      <main className={`page-content ${!isLoggedIn && activeHub !== 'overview' && activeHub !== 'admin' ? 'is-landing-view' : ''}`}>
         {/* Logged-out visitors see a dedicated Landing Page Hero on all non-Home routes */}
         {!isLoggedIn &&
           activeHub !== 'overview' &&

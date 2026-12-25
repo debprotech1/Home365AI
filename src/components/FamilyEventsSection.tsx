@@ -337,7 +337,7 @@ export function FamilyEventsSection({
                         key={`${child.id}-${cat}`}
                         style={{
                           background: 'var(--bg-subtle)',
-                          borderRadius: 10,
+                          borderRadius: 3,
                           padding: '8px 10px',
                           textAlign: 'center',
                         }}
@@ -357,7 +357,7 @@ export function FamilyEventsSection({
                       background: child.allergies.toLowerCase().includes('none') ? 'var(--bg-subtle)' : 'var(--warning-soft)',
                       color: child.allergies.toLowerCase().includes('none') ? 'var(--ink-secondary)' : 'var(--warning)',
                       padding: '8px 12px',
-                      borderRadius: 10,
+                      borderRadius: 3,
                       fontSize: '0.82rem',
                       display: 'flex',
                       alignItems: 'center',

@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 
 export type LandingHubKey = 'money' | 'home_ops' | 'market' | 'family' | 'community';
 
@@ -17,6 +17,8 @@ const LANDING_CONTENT: Record<
     description: string;
     highlights: string[];
     primaryCta: string;
+    image: string;
+    imageAlt: string;
   }
 > = {
   money: {
@@ -25,11 +27,13 @@ const LANDING_CONTENT: Record<
     description:
       'Compare homeowner and tenant savings plans, calculate statutory redundancy pay and New Style JSA if you lose work, draft UK Consumer Rights Act letters, and redeem verified local vouchers.',
     highlights: [
-      '15 UK government grants & job-loss support schemes with direct eligibility guides',
-      'Interactive Statutory Redundancy Pay & New Style JSA estimator',
-      'Sign in to save personal bills, unlock custom checklists, and track Stripe memberships',
+      '15 UK government & job-loss schemes',
+      'Statutory Redundancy & JSA estimator',
+      'UK Consumer Rights claim letter drafter',
     ],
     primaryCta: 'Create Free Savings Account',
+    image: '/images/house-kitchen.jpg',
+    imageAlt: 'Bright contemporary British home kitchen interior',
   },
   home_ops: {
     kicker: 'Home Protection, Calendar & Local Safety',
@@ -37,11 +41,13 @@ const LANDING_CONTENT: Record<
     description:
       'Keep appliance warranties, Gas Safe boiler services, council parking notices, MOT reminders, and verified local neighbourhood safety alerts organised in one calm place.',
     highlights: [
-      'Mobile warranty scanner with automatic pre-expiry dispatch to local traders',
-      'UK PCN, ULEZ, and MOT deadline tracker with early-discount alerts',
-      'Sign in to unlock your personal interactive monthly Digital Home Calendar',
+      'Mobile warranty scanner & trader dispatch',
+      'UK PCN, ULEZ & MOT deadline watch',
+      'Interactive monthly Digital Home Calendar',
     ],
     primaryCta: 'Unlock Personal Home Calendar',
+    image: '/images/service-plumber.jpg',
+    imageAlt: 'Accredited British heating and home maintenance specialist',
   },
   market: {
     kicker: 'Direct Local Marketplace & Vetted Specialists',
@@ -49,11 +55,13 @@ const LANDING_CONTENT: Record<
     description:
       'Explore multi-photo property and vehicle galleries listed directly by local households alongside vetted Gas Safe, electrical, plumbing, and garden specialists.',
     highlights: [
-      'Direct WhatsApp enquiries with verified homeowners and sellers',
-      'Vetted local tradespeople with transparent pricing guides and ratings',
-      'Register as a Home Member or Local Trader to list properties, cars, or services',
+      'Direct WhatsApp household enquiries',
+      'Multi-photo vehicle & property galleries',
+      'Vetted local specialists with transparent rates',
     ],
     primaryCta: 'Register to List or Book',
+    image: '/images/house-modern.jpg',
+    imageAlt: 'Architectural contemporary detached British family residence',
   },
   family: {
     kicker: 'Family Planning, Kids Rewards & UK Travel',
@@ -61,11 +69,13 @@ const LANDING_CONTENT: Record<
     description:
       'Motivate children with points for homework, chores, clubs, and school achievements while discovering practical UK family weekend trips and local community events.',
     highlights: [
-      'Structured kids’ points & rewards ledger for tasks, homework, and school results',
-      'Curated UK family travel ideas with practical money-saving tips',
-      'Sign in to sync family dates directly with your Digital Home Calendar',
+      'Kids’ tasks, school results & rewards',
+      'Curated UK family travel & railcard tips',
+      'Shared school & local diary sync',
     ],
     primaryCta: 'Create Family Hub Account',
+    image: '/images/travel-cornwall.jpg',
+    imageAlt: 'Scenic Cornwall coastal landscape for UK family travel',
   },
   community: {
     kicker: 'People Next Door, Discussions & UK Guides',
@@ -73,11 +83,13 @@ const LANDING_CONTENT: Record<
     description:
       'Connect with neighbours next door, coordinate via WhatsApp, join local discussion threads, and explore SEO-indexed UK homeowner, tenant, and local area guides.',
     highlights: [
-      'Invite-and-accept People Next Door social network for your postcode',
-      'Practical local discussions and real tradesperson recommendations',
-      'Sign in to message neighbours, post threads, and use the WhatsApp Hub',
+      'Postcode-based People Next Door network',
+      'Local trader advice & neighbourhood board',
+      'Indexed UK homeowner & tenant guides',
     ],
     primaryCta: 'Join Your Neighbourhood',
+    image: '/images/community-fair.jpg',
+    imageAlt: 'Sunny British neighbourhood garden gathering in Richmond',
   },
 };
 
@@ -91,40 +103,42 @@ export function LandingHeroBanner({
 
   return (
     <section id={`landing-hero-${hub}`} className="landing-hero" aria-label={`${copy.kicker} landing introduction`}>
-      <div>
-        <div style={{ marginBottom: 14 }}>
+      <div className="landing-hero-copy">
+        <div>
           <button
             type="button"
-            className="btn btn-ghost btn-sm"
-            style={{ color: 'rgba(245, 242, 235, 0.72)', padding: '2px 0' }}
+            className="hero-inline-link"
+            style={{ fontSize: '0.76rem', letterSpacing: '0.04em', textTransform: 'uppercase' }}
             onClick={onBackHome}
           >
-            <ArrowLeft size={13} /> Home Page
+            <ArrowLeft size={12} /> Home Page
           </button>
         </div>
+
         <div className="landing-hero-kicker">{copy.kicker}</div>
         <h1 className="landing-hero-title">{copy.title}</h1>
         <p className="landing-hero-desc">{copy.description}</p>
-        <div className="hero-actions-row" style={{ marginTop: 20 }}>
-          <button type="button" className="btn landing-cta-dark" onClick={onOpenRegister}>
-            {copy.primaryCta} <ArrowRight size={15} />
+
+        <div className="hero-actions-row" style={{ marginTop: 6 }}>
+          <button type="button" className="btn btn-primary" onClick={onOpenRegister}>
+            {copy.primaryCta} <ArrowRight size={14} />
           </button>
-          <button type="button" className="btn landing-cta-ghost" onClick={onOpenLogin}>
+          <button type="button" className="btn btn-secondary" onClick={onOpenLogin}>
             Sign In to Workspace
           </button>
         </div>
+
+        <div className="landing-hero-points">
+          {copy.highlights.map((item) => (
+            <span key={item} className="landing-hero-point">
+              <Check size={13} color="var(--brand)" /> {item}
+            </span>
+          ))}
+        </div>
       </div>
 
-      <div className="landing-hero-highlights">
-        <div style={{ fontSize: '0.69rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.13em', color: '#d7b47c', marginBottom: 4 }}>
-          Included on This Page
-        </div>
-        {copy.highlights.map((item) => (
-          <div key={item} className="landing-highlight-row">
-            <CheckCircle2 size={15} color="#9be8bd" style={{ flexShrink: 0, marginTop: 2 }} />
-            <span>{item}</span>
-          </div>
-        ))}
+      <div className="landing-hero-media">
+        <img src={copy.image} alt={copy.imageAlt} />
       </div>
     </section>
   );

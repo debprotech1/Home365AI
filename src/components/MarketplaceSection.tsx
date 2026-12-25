@@ -367,7 +367,7 @@ export function MarketplaceSection({
               </button>
             </div>
 
-            <div style={{ position: 'relative', borderRadius: 14, overflow: 'hidden', background: 'var(--bg-muted)' }}>
+            <div style={{ position: 'relative', borderRadius: 3, overflow: 'hidden', background: 'var(--bg-muted)' }}>
               <img
                 src={selectedPhotos[galleryIndex]?.url || selected.image}
                 alt={selectedPhotos[galleryIndex]?.caption || selected.title}

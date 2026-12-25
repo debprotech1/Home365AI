@@ -592,7 +592,7 @@ export function CalendarWarrantiesSection({
               style={{
                 border: '1.5px dashed var(--brand)',
                 background: 'var(--brand-soft)',
-                borderRadius: 14,
+                borderRadius: 3,
                 padding: 16,
                 display: 'flex',
                 flexDirection: 'column',

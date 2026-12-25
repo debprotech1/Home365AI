@@ -136,7 +136,7 @@ export function AuthModal({ initialMode, onClose, onSuccess }: AuthModalProps) {
               background: 'var(--danger-soft)',
               color: 'var(--danger)',
               padding: '10px 12px',
-              borderRadius: 10,
+              borderRadius: 3,
               fontSize: '0.86rem',
             }}
           >

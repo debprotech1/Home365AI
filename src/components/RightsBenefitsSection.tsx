@@ -546,8 +546,8 @@ export function RightsBenefitsSection({
                 id="job-loss-estimate-result"
                 style={{
                   background: 'var(--brand-soft)',
-                  border: '1px solid rgba(14, 90, 76, 0.25)',
-                  borderRadius: 14,
+                  border: '1px solid var(--border-strong)',
+                  borderRadius: 3,
                   padding: 16,
                   display: 'flex',
                   flexDirection: 'column',
@@ -578,7 +578,7 @@ export function RightsBenefitsSection({
                     </div>
                   </div>
                 </div>
-                <div style={{ fontSize: '0.83rem', color: 'var(--ink-primary)', borderTop: '1px solid rgba(14, 90, 76, 0.16)', paddingTop: 10 }}>
+                <div style={{ fontSize: '0.83rem', color: 'var(--ink-primary)', borderTop: '1px solid var(--border-strong)', paddingTop: 10 }}>
                   <strong>Recommended Priority Order:</strong>{' '}
                   {estSavingsUnder16k === 'yes'
                     ? 'Apply for BOTH New Style JSA and Universal Credit on Day 1 (UC covers Housing Element if renting + Social Tariffs + Free School Meals).'
@@ -618,7 +618,7 @@ export function RightsBenefitsSection({
                       alignItems: 'flex-start',
                       gap: 10,
                       padding: '11px 12px',
-                      borderRadius: 11,
+                      borderRadius: 3,
                       border: `1px solid ${step.completed ? 'var(--brand)' : 'var(--border-hairline)'}`,
                       background: step.completed ? 'var(--brand-soft)' : 'var(--bg-subtle)',
                       textAlign: 'left',
@@ -967,7 +967,7 @@ export function RightsBenefitsSection({
                 style={{
                   background: 'var(--bg-subtle)',
                   border: '1px solid var(--brand)',
-                  borderRadius: 12,
+                  borderRadius: 3,
                   padding: 14,
                   display: 'flex',
                   flexDirection: 'column',

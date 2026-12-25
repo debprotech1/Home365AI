@@ -114,21 +114,16 @@ export function OverviewSection({
           </div>
         </div>
 
-        <div className="hero-editorial-media">
-          <img
-            src="/images/hero-british-home.jpg"
-            alt="Sunlit Georgian London townhouse garden terrace in Richmond"
-          />
+        <div>
+          <div className="hero-editorial-media">
+            <img
+              src="/images/hero-british-home.jpg"
+              alt="Sunlit Georgian London townhouse garden terrace in Richmond"
+            />
+          </div>
           <div className="hero-photo-caption">
-            <div>
-              <div className="hero-caption-title">{data.profile.householdName}</div>
-              <div className="hero-caption-meta">
-                {data.profile.town} · {data.profile.postcode}
-              </div>
-            </div>
-            <span className="mono" style={{ fontSize: '0.76rem', color: 'rgba(245, 242, 235, 0.88)' }}>
-              {formatGBP(potentialSavings)}/yr potential
-            </span>
+            <span>{data.profile.householdName} · {data.profile.town}</span>
+            <span className="mono">{formatGBP(potentialSavings)}/yr potential savings</span>
           </div>
         </div>
       </section>
@@ -188,8 +183,8 @@ export function OverviewSection({
       />
 
       <div className="two-col">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
-          <section className="surface surface-pad">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 36 }}>
+          <section>
             <div className="surface-header">
               <div>
                 <h2 className="section-heading">Featured Homes &amp; Vehicles Nearby</h2>
@@ -205,15 +200,15 @@ export function OverviewSection({
                   <div className="media-frame">
                     <img src={item.image} alt={item.title} />
                     <div className="media-overlay-top">
-                      <span className="badge badge-brand">
+                      <span className="badge badge-brand" style={{ background: 'rgba(253,252,250,0.92)' }}>
                         {item.type === 'car' ? 'Vehicle' : 'Property'}
                       </span>
                     </div>
                   </div>
                   <div className="media-body">
                     <div className="price-tag">{formatGBP(item.price)}</div>
-                    <h3 style={{ fontSize: '0.96rem', fontWeight: 600, lineHeight: 1.35 }}>{item.title}</h3>
-                    <p style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>{item.location}</p>
+                    <h3 style={{ fontSize: '0.96rem', fontWeight: 500, lineHeight: 1.38 }}>{item.title}</h3>
+                    <p style={{ fontSize: '0.81rem', color: 'var(--ink-tertiary)' }}>{item.location}</p>
                   </div>
                 </article>
               ))}

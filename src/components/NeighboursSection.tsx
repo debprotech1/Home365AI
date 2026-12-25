@@ -157,8 +157,8 @@ export function NeighboursSection({
                 key={`inc-${req.id}`}
                 style={{
                   background: 'var(--brand-soft)',
-                  border: '1px solid rgba(14, 90, 76, 0.22)',
-                  borderRadius: 14,
+                  border: '1px solid var(--border-strong)',
+                  borderRadius: 3,
                   padding: '15px 17px',
                   display: 'flex',
                   flexDirection: 'column',
